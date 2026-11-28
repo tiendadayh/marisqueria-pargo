@@ -4,7 +4,7 @@
    - Las librerías externas (Tailwind, Font Awesome, Firebase, QR, PDF, fuentes) también se guardan,
      porque sin ellas la página abre sin estilos o sin funciones.
    - Los datos (Firestore) NO se guardan aquí: la propia app los guarda en el dispositivo. */
-const VERSION = 'gastropos-v3';
+const VERSION = 'gastropos-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './apple-touch-icon.png'];
 const LIBS = [
   'https://cdn.tailwindcss.com',
@@ -14,6 +14,7 @@ const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js',
+  'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
   'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@600;700;800&family=Archivo:wght@700;800;900&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap'
 ];
 const LIB_HOSTS = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
