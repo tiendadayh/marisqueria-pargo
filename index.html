@@ -4203,14 +4203,23 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             const total = data.pages.length;
             const host = document.createElement('div');
             host.style.cssText = 'position:fixed;left:-20000px;top:0;width:816px;background:#fff';
-            host.innerHTML = data.pages.map((c, i) => wrapPdfPage(c, i + 1, total) + (i < total - 1 ? '<div class="html2pdf__page-break"></div>' : '')).join('');
+            // El contenido va en un div interior SIN posición: html2pdf clona el elemento y, si el clon
+            // conserva "left:-20000px", el PDF sale en blanco.
+            const inner = document.createElement('div');
+            inner.style.cssText = 'width:816px;background:#fff';
+            inner.innerHTML = data.pages.map((c, i) => wrapPdfPage(c, i + 1, total) + (i < total - 1 ? '<div class="html2pdf__page-break"></div>' : '')).join('');
+            host.appendChild(inner);
             document.body.appendChild(host);
-            fillPdfQrs(host);
+            fillPdfQrs(inner);
+            // El QR se dibuja en <canvas>, que se pierde al clonar: se cambia por imagen
+            inner.querySelectorAll('[data-qr] canvas').forEach(cv => {
+                try { const im = document.createElement('img'); im.src = cv.toDataURL('image/png'); im.style.cssText = 'width:170px;height:170px;display:block'; cv.parentNode.querySelectorAll('img').forEach(x => x.remove()); cv.replaceWith(im); } catch (e) {}
+            });
             // esperar a que carguen las imágenes
-            await Promise.all(Array.from(host.querySelectorAll('img')).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 4000); })));
+            await Promise.all(Array.from(inner.querySelectorAll('img')).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 4000); })));
             await new Promise(r => setTimeout(r, 200));
             try {
-                await generatePDFFile(host, document.getElementById('btn-download-single-pdf'), fileName, { margin: [0, 0, 0, 0], pagebreak: { mode: ['css', 'legacy'] } });
+                await generatePDFFile(inner, document.getElementById('btn-download-single-pdf'), fileName, { margin: [0, 0, 0, 0], pagebreak: { mode: ['css', 'legacy'] } });
             } finally {
                 host.remove();
             }
