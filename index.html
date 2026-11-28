@@ -1352,7 +1352,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                     <button type="submit" id="admin-auth-submit" class="w-full py-3 rounded-xl text-slate-950 font-black text-sm shadow-lg transition hover:brightness-110 active:scale-[.99]" style="background:linear-gradient(135deg,#fb923c,#fbbf24);">Entrar</button>
                     <button type="button" onclick="cancelAdminAuthModal()" class="w-full py-2 text-[11px] text-slate-400 hover:text-white font-semibold">Cancelar</button>
                 </form>
-                <p class="mt-3 text-center text-[10px] text-slate-600"><i class="fa-solid fa-shield-halved mr-1"></i>Acceso restringido · tu sesión se bloquea sola por inactividad</p>
+                <p class="mt-3 text-center text-[10px] text-slate-600"><i class="fa-solid fa-shield-halved mr-1"></i>Acceso restringido · la sesión se mantiene abierta hasta que la cierres</p>
             </div>
         </div>
     </div>
@@ -1396,7 +1396,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                     <button type="submit" id="waitress-auth-submit" class="w-full py-3 rounded-xl text-slate-950 font-black text-sm shadow-lg transition hover:brightness-110 active:scale-[.99]" style="background:linear-gradient(135deg,#fb923c,#fbbf24);">Entrar</button>
                     <button type="button" id="waitress-auth-cancel" onclick="cancelWaitressLogin()" class="w-full py-2 text-[11px] text-slate-400 hover:text-white font-semibold">Cancelar</button>
                 </form>
-                <p class="mt-3 text-center text-[10px] text-slate-600"><i class="fa-solid fa-shield-halved mr-1"></i>Cada mesera entra con su propio usuario · la sesión se cierra sola por inactividad</p>
+                <p class="mt-3 text-center text-[10px] text-slate-600"><i class="fa-solid fa-shield-halved mr-1"></i>Cada mesera entra con su propio usuario · la sesión se mantiene abierta hasta que la cierres</p>
             </div>
         </div>
     </div>
@@ -1766,8 +1766,9 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             storeConfig.adminSeed = 'v1';
             try { saveData(true); } catch (e) {}
         }
-        const ADMIN_IDLE_MS = 10 * 60 * 1000;
-        const WAITRESS_IDLE_MS = 15 * 60 * 1000;
+        // 0 = nunca se bloquea solo. Para volver a bloquear: 10 * 60 * 1000 (10 min) y 15 * 60 * 1000 (15 min)
+        const ADMIN_IDLE_MS = 0;
+        const WAITRESS_IDLE_MS = 0;
         // FIREBASE_CONFIG, FIRESTORE_ROOM_DOC y BUSINESS_NAME vienen de config.js (una copia de ese archivo por cliente)
         const ALERT_CHANNEL_NAME = 'pargo_bill_alerts_v1';
         const ALERT_STORAGE_KEY = 'pargo_pro_v3_last_bill_alert';
@@ -3670,11 +3671,11 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
         ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { lastActivityAt = Date.now(); }, { passive: true }));
         setInterval(() => {
             const idle = Date.now() - lastActivityAt;
-            if (isAdminUnlocked && idle > ADMIN_IDLE_MS) {
+            if (ADMIN_IDLE_MS > 0 && isAdminUnlocked && idle > ADMIN_IDLE_MS) {
                 lockAdminSession();
                 showToast('Modo Admin bloqueado por inactividad', 'info');
             }
-            if (currentWaitressSession && idle > WAITRESS_IDLE_MS) {
+            if (WAITRESS_IDLE_MS > 0 && currentWaitressSession && idle > WAITRESS_IDLE_MS) {
                 logoutWaitress();
                 showToast('Sesión de mesera cerrada por inactividad', 'info');
             }
@@ -5560,6 +5561,26 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             adminCorrectCommit();
         }
 
+        // Agregar productos rápido: se pinta al instante solo lo que ve la mesera; guardar (localStorage + nube)
+        // y refrescar el resto de pantallas se junta en un solo paso 350 ms después del último toque.
+        function quickRenderWaiter() {
+            try { renderWaitressOrderPanel(); } catch (e) {}
+            try { renderWaitressTablesList(); } catch (e) {}
+            try { renderWaiterMenuModal(); } catch (e) {}
+        }
+        let _saveRefreshTimer = null;
+        function flushSaveRefresh() {
+            if (_saveRefreshTimer === null) return;
+            clearTimeout(_saveRefreshTimer); _saveRefreshTimer = null;
+            saveData(); refreshAllTableViews();
+        }
+        function scheduleSaveRefresh() {
+            if (_saveRefreshTimer !== null) clearTimeout(_saveRefreshTimer);
+            _saveRefreshTimer = setTimeout(flushSaveRefresh, 350);
+        }
+        document.addEventListener('visibilitychange', () => { if (document.hidden) flushSaveRefresh(); });
+        window.addEventListener('pagehide', flushSaveRefresh);
+
         function addProductSKUToActiveTable(sku) {
             if (!activeWaitressTableId) return;
             const table = tables.find(t => t.id === activeWaitressTableId);
@@ -5590,8 +5611,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 });
             }
 
-            saveData();
-            refreshAllTableViews();
+            quickRenderWaiter();
+            scheduleSaveRefresh();
             playUiSound('add');
             showToast(`+1 ${prod.name} agregado`, 'success');
         }
@@ -5611,8 +5632,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 if (item.qty <= 0) {
                     table.items = table.items.filter(i => i.sku !== sku);
                 }
-                saveData();
-                refreshAllTableViews();
+                quickRenderWaiter();
+                scheduleSaveRefresh();
             }
         }
 
