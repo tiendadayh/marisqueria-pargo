@@ -3071,7 +3071,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             }
             var ks = tableKitchenState(t);
             if (ks === 'new' || ks === 'cooking') return out; // la cocina trabaja: no es descuido de la mesera
-            var th = ks === 'ready' ? [4, 8] : t.status === 'paying' ? [5, 10] : [20, 35];
+            var th = ks === 'ready' ? [3, 6] : t.status === 'paying' ? [3, 6] : [10, 20]; // minutos: [aviso, urgente]
             var lvl = out.idle >= th[1] ? 'bad' : out.idle >= th[0] ? 'warn' : '';
             if (lvl) {
                 var lbl = ks === 'ready' ? '🍽️ Comida lista hace ' + out.idle + ' min' : t.status === 'paying' ? '💳 Esperando cobro ' + out.idle + ' min' : '⏳ Sin atender ' + out.idle + ' min';
