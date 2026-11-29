@@ -44,7 +44,16 @@
         .staff-av-img { display: inline-block; border-radius: 9999px; object-fit: cover; flex-shrink: 0; vertical-align: middle; border: 2px solid rgba(251,191,36,.75); background: #0b1220; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
         .staff-av-ini { display: inline-flex; align-items: center; justify-content: center; border-radius: 9999px; flex-shrink: 0; vertical-align: middle; background: linear-gradient(135deg,#fb923c,#fbbf24); color: #1c1917; font-weight: 900; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
         .sav-inline { margin-right: 6px; }
-    </style>
+    
+        /* ---- Ajustes de pulido: que nada se tape ni se corte ---- */
+        #toast-container { z-index: 99998 !important; }
+        #modal-confirm-order > div, #modal-open-guests > div, #modal-item-note > div,
+        #modal-release-table > div, #modal-move-reassign > div, #modal-customer-added > div,
+        #modal-proof-view > div { max-height: calc(100dvh - 1.5rem); overflow-y: auto; }
+        #modal-waiter-menu > div { max-height: 100dvh; }
+        @media (min-width: 640px) { #modal-waiter-menu > div { height: 92dvh !important; } }
+        .text-\[9px\], .text-\[8px\] { font-size: 10px !important; }
+</style>
     <!-- App instalable (PWA) -->
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" type="image/png" href="icon-192.png">
