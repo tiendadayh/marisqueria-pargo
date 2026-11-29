@@ -1083,8 +1083,13 @@
                                     <input type="number" id="cc-float" inputmode="decimal" step="0.01" min="0" oninput="onCashCountInput()" placeholder="$0.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500">
                                 </div>
                                 <div>
-                                    <label class="block text-slate-300 font-semibold mb-1">2 · Retiros o gastos pagados desde caja <span class="text-slate-500 font-normal">(opcional)</span></label>
-                                    <input type="number" id="cc-out" inputmode="decimal" step="0.01" min="0" oninput="onCashCountInput()" placeholder="$0.00" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-emerald-500">
+                                    <label class="block text-slate-300 font-semibold mb-1">2 · Retiros y gastos pagados desde caja <span class="text-slate-500 font-normal">(opcional)</span></label>
+                                    <div class="flex gap-2">
+                                        <input type="text" id="cc-exp-concept" maxlength="40" placeholder="Concepto (ej. hielo)" onkeydown="if(event.key==='Enter'){event.preventDefault();addCcExpense();}" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                                        <input type="number" id="cc-exp-amount" inputmode="decimal" step="0.01" min="0" placeholder="$0.00" onkeydown="if(event.key==='Enter'){event.preventDefault();addCcExpense();}" class="w-24 shrink-0 bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+                                        <button type="button" onclick="addCcExpense()" class="shrink-0 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl" aria-label="Agregar gasto"><i class="fa-solid fa-plus"></i></button>
+                                    </div>
+                                    <div id="cc-exp-list" class="mt-2 space-y-1"></div>
                                 </div>
                                 <div>
                                     <label class="block text-slate-300 font-semibold mb-1">3 · Efectivo contado al cerrar <span class="text-slate-500 font-normal">(billetes y monedas que hay en caja)</span></label>
@@ -1159,14 +1164,33 @@
                     <!-- 5. Historial -->
                     <div class="caja-sec"><span class="caja-num">5</span><div><h3>Historial de ventas cerradas</h3><p>Cada fila es una cuenta cobrada. En <b class="text-slate-300">Mesa</b> ves el número de mesa, o <span class="caja-tag-web"><i class="fa-solid fa-globe"></i>WEB</span> si el pedido entró por la web. En <b class="text-slate-300">Mesera</b> ves quién atendió, o <span class="caja-tag-ped"><i class="fa-solid fa-bag-shopping"></i>PEDIDO</span> si no hubo mesera.</p></div></div>
                     <div class="caja-card overflow-hidden">
-                        <div class="p-4 border-b border-slate-800 flex flex-wrap justify-between items-center gap-3 bg-slate-950/50">
-                            <div id="corte-filter-chips" class="flex flex-wrap items-center gap-2"></div>
-                            <button onclick="clearSalesData()" class="caja-tool bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/30"><i class="fa-solid fa-rotate-left"></i> Reiniciar ventas</button>
-                            <span id="cloud-size-badge" class="px-2.5 py-1 rounded-full text-[11px] font-black border bg-slate-800 text-slate-300 border-slate-600"></span>
-                            <button onclick="exportBackup()" class="caja-tool bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30"><i class="fa-solid fa-download"></i> Descargar respaldo</button>
-                            <button onclick="document.getElementById('backup-file').click()" class="caja-tool bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border-sky-500/30"><i class="fa-solid fa-upload"></i> Restaurar respaldo</button>
-                            <input type="file" id="backup-file" accept="application/json,.json" class="hidden" onchange="importBackup(this)">
-                            <button onclick="resetFolios()" class="caja-tool bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30"><i class="fa-solid fa-hashtag"></i> Reiniciar folios mesas + web (#001)</button>
+                        <div class="p-4 border-b border-slate-800 bg-slate-950/50 space-y-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div id="corte-filter-chips" class="flex flex-wrap items-center gap-2"></div>
+                                <div class="relative flex-1 min-w-[180px] md:max-w-xs md:ml-auto">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none"></i>
+                                    <input type="search" id="sales-search" oninput="onSalesSearch(this.value)" placeholder="Buscar folio, mesa o mesera" autocomplete="off" class="w-full pl-8 pr-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                                </div>
+                                <button onclick="exportSalesCSV()" class="caja-tool bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border-teal-500/30"><i class="fa-solid fa-file-csv"></i> Exportar ventas (Excel)</button>
+                            </div>
+                            <details class="rounded-xl border border-slate-800 bg-slate-900/50">
+                                <summary class="cursor-pointer select-none px-3 py-2.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex flex-wrap items-center gap-2"><i class="fa-solid fa-screwdriver-wrench"></i> Herramientas avanzadas <span id="cloud-size-badge" class="px-2.5 py-1 rounded-full text-[11px] font-black border bg-slate-800 text-slate-300 border-slate-600 normal-case tracking-normal"></span></summary>
+                                <div class="p-3 border-t border-slate-800 space-y-3">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button onclick="exportBackup()" class="caja-tool bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30"><i class="fa-solid fa-download"></i> Descargar respaldo</button>
+                                        <button onclick="document.getElementById('backup-file').click()" class="caja-tool bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border-sky-500/30"><i class="fa-solid fa-upload"></i> Restaurar respaldo</button>
+                                        <input type="file" id="backup-file" accept="application/json,.json" class="hidden" onchange="importBackup(this)">
+                                        <button onclick="openVoidLog()" class="caja-tool bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600"><i class="fa-solid fa-ban"></i> Ventas anuladas <b id="void-count" class="text-rose-300">0</b></button>
+                                        <button onclick="openWeeklyClose(true)" class="caja-tool bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border-sky-500/30"><i class="fa-solid fa-calendar-week"></i> Cierre semanal</button>
+                                        <p id="weekly-close-note" class="text-[11px] text-slate-500 w-full"></p>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-dashed border-slate-800">
+                                        <span class="text-[10px] font-bold uppercase tracking-wider text-rose-400/80 w-full sm:w-auto"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Zona delicada</span>
+                                        <button onclick="resetFolios()" class="caja-tool bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30"><i class="fa-solid fa-hashtag"></i> Reiniciar folios (#001)</button>
+                                        <button onclick="clearSalesData()" class="caja-tool bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/30"><i class="fa-solid fa-rotate-left"></i> Reiniciar ventas</button>
+                                    </div>
+                                </div>
+                            </details>
                         </div>
                         <div class="overflow-auto" style="max-height:30rem">
                             <table class="caja-tbl w-full text-left text-xs">
@@ -1178,7 +1202,7 @@
                                         <th class="p-4">Hora</th>
                                         <th class="p-4">Cobro</th>
                                         <th class="p-4">WhatsApp</th>
-                                        <th class="p-4 text-center">Ticket</th>
+                                        <th class="p-4 text-center">Acciones</th>
                                         <th class="p-4 text-right">Total cobrado</th>
                                     </tr>
                                 </thead>
@@ -1669,6 +1693,83 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
         </div>
     </div>
 
+    <!-- MODAL: CIERRE SEMANAL -->
+    <div id="modal-weekly-close" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-sky-500/30 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 text-xs" style="max-height:calc(100dvh - 1.5rem);overflow-y:auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="font-extrabold text-white text-sm flex items-center gap-2"><i class="fa-solid fa-calendar-week text-sky-400"></i> Cierre semanal</h3>
+                <button onclick="snoozeWeeklyClose()" class="text-slate-400 hover:text-white text-lg" aria-label="Cerrar">&times;</button>
+            </div>
+            <p class="text-slate-300">Empezó una semana nueva. Estas ventas son de semanas anteriores:</p>
+            <div id="weekly-close-info" class="rounded-xl bg-slate-950 border border-slate-800 p-3"></div>
+            <p class="text-[11px] text-slate-400">Al continuar se descargan <b class="text-slate-200">2 archivos</b> (respaldo .json y ventas en Excel .csv) y después se borran solo esas ventas. Las de esta semana se quedan. Si el navegador pregunta si permites varias descargas, di que sí.</p>
+            <p id="weekly-close-last" class="text-[11px] text-slate-500"></p>
+            <div class="flex gap-2">
+                <button onclick="snoozeWeeklyClose()" class="flex-1 py-2.5 bg-slate-800 text-slate-300 font-bold rounded-xl">Ahora no</button>
+                <button onclick="confirmWeeklyClose()" class="flex-1 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-extrabold rounded-xl"><i class="fa-solid fa-download mr-1"></i> Descargar y reiniciar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ANULAR VENTA (SOLO ADMIN) -->
+    <div id="modal-void-sale" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-500/30 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 text-xs" style="max-height:calc(100dvh - 1.5rem);overflow-y:auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="font-extrabold text-white text-sm flex items-center gap-2"><i class="fa-solid fa-ban text-rose-400"></i> Anular venta</h3>
+                <button onclick="closeModal('modal-void-sale')" class="text-slate-400 hover:text-white text-lg" aria-label="Cerrar">&times;</button>
+            </div>
+            <div id="void-sale-info" class="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-1"></div>
+            <p class="text-[11px] text-slate-400">La venta sale del corte, del historial y de los totales de la mesera. Queda guardada en <b class="text-slate-300">Ventas anuladas</b> con su motivo. No vuelve a abrir la mesa: si el cliente ya pagó, devuélvele su dinero o cobra la cuenta correcta.</p>
+            <div class="space-y-2">
+                <label class="block text-slate-300 font-semibold">Motivo</label>
+                <select id="void-reason-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-rose-500">
+                    <option>Monto mal capturado</option>
+                    <option>Forma de pago equivocada</option>
+                    <option>Cobro duplicado</option>
+                    <option>Cliente canceló o devolución</option>
+                    <option>Otro</option>
+                </select>
+                <input type="text" id="void-reason-note" maxlength="120" placeholder="Detalle (obligatorio si eliges Otro)" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-rose-500">
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeModal('modal-void-sale')" class="flex-1 py-2.5 bg-slate-800 text-slate-300 font-bold rounded-xl">Cancelar</button>
+                <button onclick="confirmVoidSale()" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-extrabold rounded-xl"><i class="fa-solid fa-ban mr-1"></i> Anular venta</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: VENTAS ANULADAS -->
+    <div id="modal-void-log" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-5 shadow-2xl space-y-3 text-xs" style="max-height:calc(100dvh - 1.5rem);overflow-y:auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="font-extrabold text-white text-sm flex items-center gap-2"><i class="fa-solid fa-ban text-rose-400"></i> Ventas anuladas</h3>
+                <button onclick="closeModal('modal-void-log')" class="text-slate-400 hover:text-white text-lg" aria-label="Cerrar">&times;</button>
+            </div>
+            <div id="void-log-list" class="space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: BORRAR TODAS LAS VENTAS (CON CONFIRMACION ESCRITA) -->
+    <div id="modal-clear-sales" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-500/40 rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-4 text-xs" style="max-height:calc(100dvh - 1.5rem);overflow-y:auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 class="font-extrabold text-rose-300 text-sm flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation"></i> Borrar todas las ventas</h3>
+                <button onclick="closeModal('modal-clear-sales')" class="text-slate-400 hover:text-white text-lg" aria-label="Cerrar">&times;</button>
+            </div>
+            <div id="clear-sales-info" class="rounded-xl bg-slate-950 border border-slate-800 p-3"></div>
+            <p class="text-[11px] text-slate-400">Se borran las ventas, los comprobantes, el historial de pedidos web y los totales de las meseras. Los folios no se tocan. <b class="text-slate-200">No se puede deshacer.</b></p>
+            <p class="text-[11px] text-emerald-300"><i class="fa-solid fa-download mr-1"></i>Antes de borrar se descargará un respaldo automático. Guárdalo en un lugar seguro.</p>
+            <div>
+                <label class="block text-slate-300 font-semibold mb-1">Para confirmar escribe <b class="text-rose-300">BORRAR</b></label>
+                <input type="text" id="clear-sales-input" oninput="onClearSalesInput()" autocomplete="off" autocapitalize="characters" spellcheck="false" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-bold tracking-widest focus:outline-none focus:border-rose-500">
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeModal('modal-clear-sales')" class="flex-1 py-2.5 bg-slate-800 text-slate-300 font-bold rounded-xl">Cancelar</button>
+                <button id="clear-sales-btn" onclick="confirmClearSales()" disabled class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-extrabold rounded-xl opacity-40 cursor-not-allowed">Respaldar y borrar</button>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL: CORREGIR PEDIDO (SOLO ADMIN) -->
     <div id="modal-admin-correct" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4 overflow-y-auto">
         <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 my-auto text-xs">
@@ -1770,7 +1871,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
         // Credenciales iniciales de Admin (usuario: admin). Se aplican una sola vez; después se cambian en Admin > "Usuario y contraseña".
         const ADMIN_SEED = { user: 'admin', salt: '2af4d0cf0e347fd04f5b519888afca0d', hash: '62650af27a8ab6afdcfe791fab49cdd7f204ae4872b27446bad9078176fe54d5', iter: 210000 };
         function applyAdminSeed() {
-            if (storeConfig.adminSeed === 'v1') return;
+            if (storeConfig.adminSeed === 'v1' && storeConfig.adminAuth && storeConfig.adminAuth.hash && storeConfig.adminAuth.salt) return; // si faltan las credenciales, se restablece el usuario inicial
             storeConfig.adminAuth = { ...ADMIN_SEED, updatedAt: new Date().toISOString() };
             storeConfig.adminSeed = 'v1';
             try { saveData(true); } catch (e) {}
@@ -5981,7 +6082,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             const total = chargeItems.reduce((s, i) => s + (i.price * i.qty), 0);
             const tableTotalBefore = table.items.reduce((s, i) => s + (i.price * i.qty), 0);
             const isPartial = total < tableTotalBefore - 0.001;
-            const folio = 'V-' + Math.floor(100000 + Math.random() * 900000);
+            let folio; do { folio = 'V-' + Math.floor(100000 + Math.random() * 900000); } while (salesHistory.some(x => x && x.id === folio)); // nunca repetir código de venta
 
             let cashReceived = null, cashChange = 0;
             if (selectedPaymentMethod === 'Efectivo') {
@@ -7232,9 +7333,43 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             const day = cashDayKey(); if (!day) return;
             if (!storeConfig.cashCount) storeConfig.cashCount = {};
             const g = id => { const e = document.getElementById(id); return e ? e.value : ''; };
-            storeConfig.cashCount[day] = { float: g('cc-float'), out: g('cc-out'), counted: g('cc-counted') };
+            storeConfig.cashCount[day] = Object.assign({}, ccGet(day), { float: g('cc-float'), counted: g('cc-counted') });
             renderCuadreTotals();
             clearTimeout(_ccTimer); _ccTimer = setTimeout(() => { try { saveData(); } catch (e) {} }, 800);
+        }
+        // ---- Retiros y gastos de caja con concepto ----
+        function ccExpensesOf(day) {
+            const cc = ccGet(day);
+            if (Array.isArray(cc.expenses)) return cc.expenses;
+            const old = ccNum(cc.out);
+            return old > 0 ? [{ c: 'Retiros anteriores (sin detalle)', a: old, at: '' }] : [];
+        }
+        function ccSaveExpenses(day, ex) {
+            if (!storeConfig.cashCount) storeConfig.cashCount = {};
+            const total = Math.round(ex.reduce((t, e) => t + ccNum(e.a), 0) * 100) / 100;
+            storeConfig.cashCount[day] = Object.assign({}, ccGet(day), { expenses: ex, out: total ? String(total) : '' });
+            renderCcExpenses(); renderCuadreTotals();
+            clearTimeout(_ccTimer); _ccTimer = setTimeout(() => { try { saveData(); } catch (e) {} }, 400);
+        }
+        function addCcExpense() {
+            const day = cashDayKey(); if (!day) return;
+            const ce = document.getElementById('cc-exp-concept'), ae = document.getElementById('cc-exp-amount');
+            const c = ((ce && ce.value) || '').trim(), a = Math.round(ccNum(ae && ae.value) * 100) / 100;
+            if (!c) { showToast('Escribe en qué se gastó (ej. hielo)', 'warning'); if (ce) ce.focus(); return; }
+            if (!(a > 0)) { showToast('Anota el monto del gasto', 'warning'); if (ae) ae.focus(); return; }
+            const ex = ccExpensesOf(day).slice(); ex.push({ c: c.slice(0, 40), a: a, at: new Date().toISOString() });
+            ccSaveExpenses(day, ex);
+            if (ce) { ce.value = ''; ce.focus(); } if (ae) ae.value = '';
+        }
+        function delCcExpense(i) {
+            const day = cashDayKey(); if (!day) return;
+            const ex = ccExpensesOf(day).slice(); ex.splice(i, 1); ccSaveExpenses(day, ex);
+        }
+        function renderCcExpenses() {
+            const box = document.getElementById('cc-exp-list'); if (!box) return;
+            const day = cashDayKey(); if (!day) { box.innerHTML = ''; return; }
+            const ex = ccExpensesOf(day);
+            box.innerHTML = ex.length ? ex.map((e, i) => `<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-950/70 border border-slate-800 px-2.5 py-1.5"><span class="truncate text-slate-200">${escapeHtmlText(e.c || 'Gasto')}</span><span class="flex items-center gap-2 shrink-0"><b class="text-rose-300">$${ccNum(e.a).toFixed(2)}</b><button type="button" onclick="delCcExpense(${i})" class="text-slate-500 hover:text-rose-400 px-1" aria-label="Quitar"><i class="fa-solid fa-xmark"></i></button></span></div>`).join('') : '<p class="text-[11px] text-slate-500">Sin retiros ni gastos.</p>';
         }
         function renderCuadre(cashMesa, cashWeb) {
             _ccCash = { mesa: cashMesa, web: cashWeb };
@@ -7245,7 +7380,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             dis.classList.add('hidden'); body.classList.remove('hidden');
             if (dl) dl.textContent = new Date(day + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
             const cc = ccGet(day);
-            [['cc-float', 'float'], ['cc-out', 'out'], ['cc-counted', 'counted']].forEach(([id, k]) => { const e = document.getElementById(id); if (e && document.activeElement !== e) e.value = cc[k] !== undefined ? cc[k] : ''; });
+            [['cc-float', 'float'], ['cc-counted', 'counted']].forEach(([id, k]) => { const e = document.getElementById(id); if (e && document.activeElement !== e) e.value = cc[k] !== undefined ? cc[k] : ''; });
+            renderCcExpenses();
             renderCuadreTotals();
         }
         function renderCuadreTotals() {
@@ -7266,10 +7402,25 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             else res.innerHTML = `<div class="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2.5 text-sm font-black text-rose-300">❌ Faltan ${money(-diff)}</div>`;
         }
         var corteFilter = 'all';
+        var corteSearch = '';
         // Una venta es "web" si viene de un pedido para llevar (folio LL-...); el resto son ventas de mesa atendidas por una mesera
         function saleIsWeb(s) { return String((s && s.id) || '').indexOf('LL-') === 0 || (s && s.waiter) === 'Para llevar'; }
         function saleWebName(s) { return String(s.tableName || '').replace(/^Para llevar\s*·\s*/, '').trim(); }
         function setCorteFilter(f) { corteFilter = f; renderAdminReports(); }
+        // ---- Búsqueda en el historial (folio, mesa, mesera, cobro, teléfono) ----
+        var _ssTimer = null;
+        function onSalesSearch(v) { corteSearch = String(v || ''); clearTimeout(_ssTimer); _ssTimer = setTimeout(renderAdminReports, 150); }
+        function salesSearchFilter(arr) {
+            const q = String(corteSearch || '').trim().toLowerCase();
+            if (!q) return arr;
+            const shortNum = /^#?\d{1,3}$/.test(q) ? String(parseInt(q.replace('#', ''), 10)) : '';
+            return arr.filter(s => {
+                const fn = s.folioNum ? String(((Number(s.folioNum) || 1) - 1) % 999 + 1) : '';
+                if (shortNum) return fn === shortNum || String(s.tableName || '').toLowerCase().indexOf(q.replace('#', '')) >= 0;
+                const lbl = s.folioNum ? kitchenNumLabel(s.folioNum) : '';
+                return [s.id, lbl, s.tableName, s.waiter, s.method, s.phone].join(' ').toLowerCase().indexOf(q) >= 0;
+            });
+        }
         function renderAdminReports() {
             try { updateCloudSizeBadge(); } catch (e) {}
             { const _cd = document.getElementById('corte-date'); if (_cd && !_cd.value) _cd.value = localDayKey(); }
@@ -7385,6 +7536,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
 
             setTxt('report-top-waitress', topName);
 
+            { const vc = document.getElementById('void-count'); if (vc) vc.textContent = (storeConfig.voidLog || []).length; }
+            { const wn = document.getElementById('weekly-close-note'); if (wn) wn.textContent = storeConfig.weeklyCloseAt ? 'Último cierre semanal: ' + new Date(storeConfig.weeklyCloseAt).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }) + '.' : 'Aún no se hace un cierre semanal. Se ofrece cada lunes (o cuando haya ventas de semanas anteriores).'; }
             // Filtros del historial
             const chipsBox = document.getElementById('corte-filter-chips');
             if (chipsBox) {
@@ -7392,13 +7545,13 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 chipsBox.innerHTML = chip('all', 'fa-list', 'Todas', SH.length) + chip('mesa', 'fa-user-tie', 'Meseros', mesaSales.length) + chip('web', 'fa-globe', 'Web', webSales.length);
             }
 
-            const list = corteFilter === 'web' ? webSales : corteFilter === 'mesa' ? mesaSales : SH;
+            const list = salesSearchFilter(corteFilter === 'web' ? webSales : corteFilter === 'mesa' ? mesaSales : SH);
             const histTbody = document.getElementById('sales-history-tbody');
             const foot = document.getElementById('sales-history-foot');
             histTbody.innerHTML = '';
 
             if (list.length === 0) {
-                histTbody.innerHTML = `<tr><td colspan="8" class="p-10 text-center text-slate-500"><i class="fa-solid fa-receipt text-3xl text-slate-700 block mb-2"></i>${SH.length === 0 ? 'No hay ventas registradas en este periodo' : 'No hay ventas en este filtro'}</td></tr>`;
+                histTbody.innerHTML = `<tr><td colspan="8" class="p-10 text-center text-slate-500"><i class="fa-solid fa-receipt text-3xl text-slate-700 block mb-2"></i>${SH.length === 0 ? 'No hay ventas registradas en este periodo' : (String(corteSearch).trim() ? 'Ninguna venta coincide con «' + escapeHtmlText(String(corteSearch).trim()) + '»' : 'No hay ventas en este filtro')}</td></tr>`;
                 if (foot) foot.innerHTML = '';
                 return;
             }
@@ -7425,6 +7578,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                             <i class="fa-solid fa-file-invoice"></i> Ticket
                         </button>
                         ${s.proof ? `<button onclick="openSaleProof('${s.id}')" class="ml-1 px-2.5 py-1 bg-sky-900/50 hover:bg-sky-800/60 text-sky-300 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-receipt"></i> Comprobante</button>` : ''}
+                        ${!web ? `<button onclick="openVoidSale('${s.id}')" class="ml-1 px-2.5 py-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-ban"></i> Anular</button>` : ''}
                     </td>
                     <td class="p-4 text-right font-black text-emerald-400">${money(s.total)}</td>
                 `;
@@ -7471,7 +7625,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 ${h('Resumen')}
                 <div style="display:flex;gap:8px;margin-bottom:6px;">${box('Ventas', money(total))}${box('Cuentas cobradas', sales.length)}${box('Ticket promedio', money(sales.length ? total / sales.length : 0))}${box('Comensales', guests)}</div>
                 <div style="display:flex;gap:8px;">${box('Efectivo', money(cash))}${box('Transferencia', money(trf))}${box('Pedidos a cocina', ps.count)}</div>
-                ${(() => { const c = (storeConfig.cashCount || {})[day]; if (!c) return ''; const n = v => { const x = parseFloat(v); return isFinite(x) ? x : 0; }; const cm = sumT(mesaS.filter(x => x.method !== 'Transferencia')), cw = sumT(webS.filter(x => x.method !== 'Transferencia')); const exp = n(c.float) + cm + cw - n(c.out); const has = String(c.counted === undefined ? '' : c.counted).trim() !== ''; const diff = n(c.counted) - exp; const row = (l, v, b) => `<tr><td style="${td}${b ? 'font-weight:800;' : ''}">${l}</td><td style="${tr}${b ? 'font-weight:800;' : ''}">${v}</td></tr>`; return h('Cuadre de efectivo') + `<table style="width:100%;border-collapse:collapse;">` + row('Fondo inicial', money(n(c.float))) + row('+ Efectivo cobrado por meseros', money(cm)) + row('+ Efectivo cobrado en ventas web', money(cw)) + row('− Retiros / gastos', money(n(c.out))) + row('Debe haber en caja', money(exp), true) + (has ? row('Efectivo contado', money(n(c.counted))) + row(Math.abs(diff) < 0.005 ? 'Resultado: caja cuadrada' : diff > 0 ? 'Resultado: SOBRAN' : 'Resultado: FALTAN', Math.abs(diff) < 0.005 ? '$0.00' : money(Math.abs(diff)), true) : '') + `</table>`; })()}
+                ${(() => { const c = (storeConfig.cashCount || {})[day]; if (!c) return ''; const n = v => { const x = parseFloat(v); return isFinite(x) ? x : 0; }; const cm = sumT(mesaS.filter(x => x.method !== 'Transferencia')), cw = sumT(webS.filter(x => x.method !== 'Transferencia')); const exp = n(c.float) + cm + cw - n(c.out); const has = String(c.counted === undefined ? '' : c.counted).trim() !== ''; const diff = n(c.counted) - exp; const row = (l, v, b) => `<tr><td style="${td}${b ? 'font-weight:800;' : ''}">${l}</td><td style="${tr}${b ? 'font-weight:800;' : ''}">${v}</td></tr>`; return h('Cuadre de efectivo') + `<table style="width:100%;border-collapse:collapse;">` + row('Fondo inicial', money(n(c.float))) + row('+ Efectivo cobrado por meseros', money(cm)) + row('+ Efectivo cobrado en ventas web', money(cw)) + row('− Retiros / gastos', money(n(c.out))) + ((c.expenses || []).map(e => row('&nbsp;&nbsp;· ' + escapeHtmlText(e.c || 'Gasto'), money(n(e.a)))).join('')) + row('Debe haber en caja', money(exp), true) + (has ? row('Efectivo contado', money(n(c.counted))) + row(Math.abs(diff) < 0.005 ? 'Resultado: caja cuadrada' : diff > 0 ? 'Resultado: SOBRAN' : 'Resultado: FALTAN', Math.abs(diff) < 0.005 ? '$0.00' : money(Math.abs(diff)), true) : '') + `</table>`; })()}
+                ${(() => { const vs = (storeConfig.voidLog || []).filter(v => { const d = new Date(v.voidedAt); return isFinite(d.getTime()) && (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')) === day; }); if (!vs.length) return ''; return h('Ventas anuladas') + `<table style="width:100%;border-collapse:collapse;"><tr><th style="${th}">Folio</th><th style="${th}">Mesa</th><th style="${th}">Motivo</th><th style="${th}text-align:right;">Total</th></tr>` + vs.map(v => `<tr><td style="${td}">${escapeHtmlText((v.folioNum ? kitchenNumLabel(v.folioNum) + ' · ' : '') + String(v.id))}</td><td style="${td}">${escapeHtmlText(v.tableName || '')}</td><td style="${td}">${escapeHtmlText(v.reason || '')}</td><td style="${tr}">${money(v.total)}</td></tr>`).join('') + `</table>`; })()}
                 ${h('Tiempos de cocina')}
                 <table style="width:100%;border-collapse:collapse;"><tr><th style="${th}">Pedidos con comida</th><th style="${th}">Espera para empezar</th><th style="${th}">Preparación</th><th style="${th}">Total llegada → listo</th><th style="${th}">Más tardado</th></tr>
                 <tr><td style="${td}">${ps.count}</td><td style="${td}">${ps.wait} min</td><td style="${td}">${ps.cook} min</td><td style="${td}">${ps.total} min</td><td style="${td}">${ps.slow ? `#${String(ps.slow.n).padStart(3, '0')} ${escapeHtmlText(ps.slow.table)} · ${ps.slow.total} min` : '—'}</td></tr></table>
@@ -7551,25 +7706,6 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             } catch (e) { showToast('No se pudo preparar el corte', 'error'); }
             finally { wrap.remove(); btn.disabled = false; btn.innerHTML = orig; }
         }
-        function exportSalesCSV() {
-            if (salesHistory.length === 0) {
-                showToast('No hay ventas registradas para exportar', 'warning');
-                return;
-            }
-
-            let csv = "data:text/csv;charset=utf-8,Folio,Origen,Mesa,Mesera,Hora,Cobro,WhatsApp,Total_MXN\n";
-            salesHistory.forEach(s => {
-                csv += `${s.id},${saleIsWeb(s) ? 'Web' : 'Mesa'},${saleIsWeb(s) ? 'Web' : s.tableName},${saleIsWeb(s) ? 'Pedido' : s.waiter},${s.time},${s.method || 'Efectivo'},${s.phone || ''},${s.total.toFixed(2)}\n`;
-            });
-
-            const link = document.createElement("a");
-            link.setAttribute("href", encodeURI(csv));
-            link.setAttribute("download", `Corte_Caja_${new Date().toISOString().slice(0,10)}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            showToast('Archivo descargado con éxito', 'success');
-        }
 
         // Folios (numeración de pedidos de meseras + web) aparte de las ventas
         function resetFolios() {
@@ -7583,20 +7719,151 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             refreshAllTableViews();
             showToast('Folios reiniciados: el siguiente pedido será #001 (ventas intactas)', 'success');
         }
+        // ---- Cierre semanal: respaldo + Excel + limpieza de ventas de semanas anteriores ----
+        function weekStartDate() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; } // lunes 00:00
+        function weekStartISO() { return weekStartDate().toISOString(); }
+        function weeklyCloseCandidates() { const c = weekStartISO(); return salesHistory.filter(s => s && s.closedAt && s.closedAt < c); }
+        function dayKeyOfIso(iso) { const d = new Date(iso); return isFinite(d.getTime()) ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : ''; }
+        function csvCell(v) { const t = String(v == null ? '' : v); return /[",;\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }
+        function downloadSalesCsv(list, fileName) {
+            const head = ['Fecha', 'Folio', 'Origen', 'Mesa', 'Mesera', 'Hora', 'Cobro', 'WhatsApp', 'Total_MXN'];
+            const rows = list.map(s => { const w = saleIsWeb(s); return [dayKeyOfIso(s.closedAt), (s.folioNum ? kitchenNumLabel(s.folioNum) + ' ' : '') + s.id, w ? 'Web' : 'Mesa', w ? saleWebName(s) : (s.tableName || ''), w ? 'Pedido' : (s.waiter || ''), s.time || '', s.method || 'Efectivo', s.phone || '', (Number(s.total) || 0).toFixed(2)]; });
+            const csv = '\ufeff' + [head].concat(rows).map(r => r.map(csvCell).join(',')).join('\r\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+            a.download = fileName;
+            document.body.appendChild(a); a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        }
+        function exportSalesCSV() {
+            if (salesHistory.length === 0) { showToast('No hay ventas registradas para exportar', 'warning'); return; }
+            downloadSalesCsv(salesHistory, 'Corte_Caja_' + localDayKey() + '.csv');
+        }
+        function openWeeklyClose(manual) {
+            if (!isAdminUnlocked) { if (manual) denyNeedsAdmin(); return; }
+            const list = weeklyCloseCandidates();
+            if (!list.length) { if (manual) showToast('No hay ventas de semanas anteriores: todo es de esta semana', 'info'); return; }
+            const days = list.map(s => dayKeyOfIso(s.closedAt)).filter(Boolean).sort();
+            const t = list.reduce((a, x) => a + (Number(x.total) || 0), 0);
+            const info = document.getElementById('weekly-close-info');
+            if (info) info.innerHTML = '<p class="text-white text-base font-black">' + list.length + (list.length === 1 ? ' venta' : ' ventas') + ' · $' + t.toFixed(2) + '</p><p class="text-slate-400">del ' + escapeHtmlText(days[0] || '') + ' al ' + escapeHtmlText(days[days.length - 1] || '') + '</p>';
+            const last = document.getElementById('weekly-close-last');
+            if (last) last.textContent = storeConfig.weeklyCloseAt ? 'Último cierre: ' + new Date(storeConfig.weeklyCloseAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' }) + '.' : '';
+            openModal('modal-weekly-close');
+        }
+        function snoozeWeeklyClose() { try { localStorage.setItem('pargo_wk_snooze', localDayKey()); } catch (e) {} closeModal('modal-weekly-close'); }
+        function confirmWeeklyClose() {
+            if (!isAdminUnlocked) { denyNeedsAdmin(); return; }
+            const list = weeklyCloseCandidates();
+            if (!list.length) { closeModal('modal-weekly-close'); return; }
+            const cutoff = weekStartISO();
+            const days = list.map(s => dayKeyOfIso(s.closedAt)).filter(Boolean).sort();
+            try { exportBackup(); } catch (e) {}
+            setTimeout(() => { try { downloadSalesCsv(list, 'ventas_' + (days[0] || 'antes') + '_a_' + (days[days.length - 1] || 'hoy') + '.csv'); } catch (e) {} }, 700);
+            const keep = salesHistory.filter(s => !(s && s.closedAt && s.closedAt < cutoff));
+            salesHistory = keep;
+            storeConfig.salesResetAt = cutoff;
+            storeConfig.weeklyCloseAt = new Date().toISOString();
+            const keepIds = new Set(keep.map(s => s.id));
+            setPendingSales(getPendingSales().filter(id => keepIds.has(id)));
+            staff.forEach(st => { const mine = keep.filter(s => s.waiter === st.name); st.salesCount = mine.length; st.salesTotal = mine.reduce((a, x) => a + (Number(x.total) || 0), 0); });
+            saveData();
+            closeModal('modal-weekly-close');
+            renderAdminReports();
+            try { refreshAllTableViews(); } catch (e) {}
+            showToast('Cierre semanal hecho: ' + list.length + ' ventas respaldadas y limpiadas', 'success');
+        }
+        function maybeOfferWeeklyClose() {
+            try {
+                if (!isAdminUnlocked || currentRole !== 'admin') return;
+                if (localStorage.getItem('pargo_wk_snooze') === localDayKey()) return;
+                if (document.querySelector('[id^="modal-"].flex')) return;
+                if (!weeklyCloseCandidates().length) return;
+                openWeeklyClose(false);
+            } catch (e) {}
+        }
+        setTimeout(maybeOfferWeeklyClose, 6000);
+        setInterval(maybeOfferWeeklyClose, 45000);
+
+        // ---- Anular una venta cerrada (solo admin; queda registro) ----
+        var _voidSaleId = null;
+        function saleFolioLabel(s) { return (s.folioNum ? kitchenNumLabel(s.folioNum) + ' · ' : '') + String(s.id); }
+        function openVoidSale(id) {
+            if (!isAdminUnlocked) { denyNeedsAdmin(); return; }
+            const s = salesHistory.find(x => x && x.id === id); if (!s) { showToast('No se encontró la venta', 'warning'); return; }
+            _voidSaleId = id;
+            const box = document.getElementById('void-sale-info');
+            if (box) box.innerHTML = `<div class="flex justify-between gap-2"><b class="text-white">${escapeHtmlText(saleFolioLabel(s))}</b><b class="text-emerald-400">$${(Number(s.total) || 0).toFixed(2)}</b></div><p class="text-slate-400">${escapeHtmlText(s.tableName || '')} · ${escapeHtmlText(s.waiter || '')} · ${escapeHtmlText(s.method || 'Efectivo')} · ${escapeHtmlText(s.time || '')}</p>`;
+            const sel = document.getElementById('void-reason-select'), note = document.getElementById('void-reason-note');
+            if (sel) sel.selectedIndex = 0; if (note) note.value = '';
+            openModal('modal-void-sale');
+        }
+        function confirmVoidSale() {
+            if (!isAdminUnlocked) { denyNeedsAdmin(); return; }
+            const idx = salesHistory.findIndex(x => x && x.id === _voidSaleId);
+            if (idx < 0) { closeModal('modal-void-sale'); return; }
+            const sel = (document.getElementById('void-reason-select') || {}).value || 'Otro';
+            const note = ((document.getElementById('void-reason-note') || {}).value || '').trim();
+            if (sel === 'Otro' && !note) { showToast('Escribe el detalle del motivo', 'warning'); const n = document.getElementById('void-reason-note'); if (n) n.focus(); return; }
+            const s = salesHistory[idx];
+            if (!Array.isArray(storeConfig.voidLog)) storeConfig.voidLog = [];
+            storeConfig.voidLog.unshift({
+                id: s.id, folioNum: s.folioNum || 0, tableName: s.tableName || '', waiter: s.waiter || '', method: s.method || 'Efectivo',
+                total: Number(s.total) || 0, partial: !!s.partial, closedAt: s.closedAt || '', time: s.time || '',
+                items: (s.items || []).map(i => ({ name: i.name, qty: i.qty, price: i.price })),
+                voidedAt: new Date().toISOString(), reason: note ? sel + ' · ' + note : sel
+            });
+            if (storeConfig.voidLog.length > 200) storeConfig.voidLog.length = 200;
+            salesHistory.splice(idx, 1);
+            setPendingSales(getPendingSales().filter(x => x !== s.id));
+            const w = staff.find(st => st.name === s.waiter);
+            if (w) { w.salesCount = Math.max(0, (w.salesCount || 0) - 1); w.salesTotal = Math.max(0, (w.salesTotal || 0) - (Number(s.total) || 0)); }
+            saveData();
+            closeModal('modal-void-sale');
+            renderAdminReports();
+            try { refreshAllTableViews(); } catch (e) {}
+            showToast('Venta ' + s.id + ' anulada y guardada en Ventas anuladas', 'success');
+        }
+        function openVoidLog() {
+            const list = storeConfig.voidLog || [];
+            const box = document.getElementById('void-log-list'); if (!box) return;
+            const fmt = iso => { const d = new Date(iso); return isFinite(d.getTime()) ? d.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''; };
+            box.innerHTML = list.length ? list.map(v => `<div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3 space-y-1"><div class="flex justify-between gap-2"><b class="text-white">${escapeHtmlText(saleFolioLabel(v))} · ${escapeHtmlText(v.tableName || '')}</b><b class="text-rose-300 line-through">$${(Number(v.total) || 0).toFixed(2)}</b></div><p class="text-[11px] text-slate-400">${escapeHtmlText(v.waiter || '')} · ${escapeHtmlText(v.method || '')} · cobrada ${escapeHtmlText(v.time || '')} · anulada ${escapeHtmlText(fmt(v.voidedAt))}</p><p class="text-[11px] text-amber-300">Motivo: ${escapeHtmlText(v.reason || '')}</p></div>`).join('') : '<p class="text-slate-500 text-center py-6">No hay ventas anuladas.</p>';
+            openModal('modal-void-log');
+        }
+
+        // ---- Borrar todas las ventas: respaldo automático + confirmación escrita ----
         function clearSalesData() {
             if (!isAdminUnlocked) { denyNeedsAdmin(); return; }
-            if (confirm('¿Borrar TODAS las ventas y comprobantes, el historial de pedidos para llevar (web) y reiniciar los totales de las meseras? Los folios (#001) NO se tocan: tienen su propio botón. No se puede deshacer.')) {
-                salesHistory = [];
-                storeConfig.salesResetAt = new Date().toISOString();
-                setPendingSales([]);
-                staff.forEach(s => { s.salesCount = 0; s.salesTotal = 0; });
-                let msg = 'Ventas reiniciadas (los folios siguen igual)';
-                saveData();
-                try { if (window.llvClearHistory) window.llvClearHistory(); } catch (e) {}
-                renderAdminReports();
-                refreshAllTableViews();
-                showToast(msg, 'info');
-            }
+            const n = salesHistory.length, t = salesHistory.reduce((a, x) => a + (Number(x.total) || 0), 0);
+            const info = document.getElementById('clear-sales-info');
+            if (info) info.innerHTML = `<p class="text-slate-400">Vas a borrar</p><p class="text-white text-base font-black">${n} ${n === 1 ? 'venta' : 'ventas'} · $${t.toFixed(2)}</p>`;
+            const inp = document.getElementById('clear-sales-input'); if (inp) inp.value = '';
+            onClearSalesInput();
+            openModal('modal-clear-sales');
+        }
+        function onClearSalesInput() {
+            const ok = String((document.getElementById('clear-sales-input') || {}).value || '').trim().toUpperCase() === 'BORRAR';
+            const b = document.getElementById('clear-sales-btn'); if (!b) return;
+            b.disabled = !ok; b.classList.toggle('opacity-40', !ok); b.classList.toggle('cursor-not-allowed', !ok);
+        }
+        function confirmClearSales() {
+            if (!isAdminUnlocked) { denyNeedsAdmin(); return; }
+            if (String((document.getElementById('clear-sales-input') || {}).value || '').trim().toUpperCase() !== 'BORRAR') return;
+            try { exportBackup(); } catch (e) {}
+            closeModal('modal-clear-sales');
+            doClearSales();
+        }
+        function doClearSales() {
+            salesHistory = [];
+            storeConfig.salesResetAt = new Date().toISOString();
+            setPendingSales([]);
+            staff.forEach(s => { s.salesCount = 0; s.salesTotal = 0; });
+            saveData();
+            try { if (window.llvClearHistory) window.llvClearHistory(); } catch (e) {}
+            renderAdminReports();
+            refreshAllTableViews();
+            showToast('Ventas reiniciadas (respaldo descargado; los folios siguen igual)', 'info');
         }
 
         // --- SINCRONIZACIÓN EN LA NUBE (FIREBASE FIRESTORE) ---
