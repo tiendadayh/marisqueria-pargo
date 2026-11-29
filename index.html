@@ -6003,6 +6003,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
 
             salesHistory.unshift({
                 id: folio,
+                folioNum: table.folioN || 0,
                 tableName: table.name,
                 waiter: table.waiter,
                 time: new Date().toLocaleTimeString('es-MX'),
@@ -7404,7 +7405,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-800/40 transition-colors";
                 tr.innerHTML = `
-                    <td class="p-4"><span class="caja-chip">${escapeHtmlText(String(s.id))}</span></td>
+                    <td class="p-4"><span class="caja-chip">${s.folioNum ? escapeHtmlText(kitchenNumLabel(s.folioNum)) + ' · ' : ''}${escapeHtmlText(String(s.id))}</span></td>
                     <td class="p-4 font-bold text-white">${mesaCell}</td>
                     <td class="p-4">${wCell}</td>
                     <td class="p-4 text-slate-400">${escapeHtmlText(s.time || '')}</td>
