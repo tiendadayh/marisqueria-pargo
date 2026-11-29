@@ -2899,7 +2899,6 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                     <h3 class="text-lg font-black text-white">¡Gracias por tu visita!</h3>
                     <p class="text-xs text-slate-400">Tu servicio en ${escapeHtmlText(table.name)} ya terminó. Esperamos verte pronto.</p>
                 </div>
-                ${customerTicketBlockHtml(table)}
                 ${canJoin ? `
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
                     <p class="text-xs font-bold text-slate-300">¿Quieres pedir algo más o llegó alguien nuevo a la mesa?</p>
@@ -9353,7 +9352,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                     (st === 'cancelado' ? '' : '<div style="display:flex;align-items:flex-start;margin:20px 0">' + bar + '</div>') +
                     '<div style="color:#cbd5e1;font-size:15px;margin-bottom:14px">' + msg + '</div>' +
                     '<div style="text-align:left;background:#0f172a;border:1px solid #1e293b;border-radius:14px;padding:12px 14px;color:#94a3b8;font-size:13px"><div style="color:#e2e8f0;font-weight:700;margin-bottom:4px">' + esc(o.name) + '</div><ul style="margin:6px 0 8px 18px;list-style:disc">' + items + '</ul>Total a pagar al recoger: <b style="color:#fff">' + $m(totalOf(o)) + '</b></div>' +
-                    (fin ? (paid ? '<button onclick="llvTicketPdf()" class="lv-again" style="background:linear-gradient(135deg,#059669,#10b981);margin-top:18px">🧾 Descargar ticket PDF</button>' : '') + '<button onclick="llvNew()" class="lv-again" style="margin-top:12px">🥡 Hacer otro pedido</button>' : (('Notification' in window && Notification.permission === 'default' && st !== 'listo') ? '<button onclick="llvNotif()" class="lv-add" style="margin-top:16px;padding:10px 18px">🔔 Avisarme cuando esté listo</button>' : '') + '<div style="margin-top:14px;font-size:12px;color:#64748b">Esta pantalla se actualiza sola. Puedes cerrarla y volver a abrir este mismo enlace en cualquier momento.</div>') + '</div>');
+                    (fin ? '<button onclick="llvNew()" class="lv-again" style="margin-top:12px">🥡 Hacer otro pedido</button>' : (('Notification' in window && Notification.permission === 'default' && st !== 'listo') ? '<button onclick="llvNotif()" class="lv-add" style="margin-top:16px;padding:10px 18px">🔔 Avisarme cuando esté listo</button>' : '') + '<div style="margin-top:14px;font-size:12px;color:#64748b">Esta pantalla se actualiza sola. Puedes cerrarla y volver a abrir este mismo enlace en cualquier momento.</div>') + '</div>');
                 if (paid) { try { window.llvAskTicket(o); } catch (e) {} }
             }
             function track(id) {
