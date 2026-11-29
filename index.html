@@ -2841,8 +2841,10 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 if (!snap || snap.sid !== last || !(snap.items || []).length) return null;
                 if (!snap.endedAt) { snap.endedAt = new Date().toISOString(); localStorage.setItem(sk, JSON.stringify(snap)); }
                 if (new Date(snap.endedAt).getTime() < lim) return null;
-                return { id: 'SNAP:' + snap.sid, snap: true, sid: snap.sid, closedAt: snap.endedAt, tableName: snap.tableName, guests: snap.guests,
-                    waiter: snap.waiter, folioNum: snap.folioN, method: snap.method || 'Efectivo', items: snap.items, total: snap.total };
+                const lp = (table.lastPay && table.lastPay.sid === snap.sid) ? table.lastPay : null;
+                return { id: 'SNAP:' + snap.sid, snap: true, sid: snap.sid, closedAt: (lp && lp.at) || snap.endedAt, tableName: snap.tableName, guests: snap.guests,
+                    waiter: snap.waiter, folioNum: snap.folioN, method: (lp && lp.method) || snap.method || 'Efectivo', items: snap.items, total: (lp && lp.total != null) ? lp.total : snap.total,
+                    received: (lp && lp.received != null) ? lp.received : null, change: lp ? (lp.change || 0) : 0 };
             } catch (e) { return null; }
         }
         function customerTicketBlockHtml(table) {
@@ -2860,7 +2862,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 tableName: sale.tableName, guests: sale.guests, waiter: sale.waiter, folio: (sale.folioNum ? kitchenNumLabel(sale.folioNum) : 'Mesa'), method: sale.method || 'Efectivo',
                 dateStr: closed.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }),
                 timeStr: closed.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
-                when: closed.toLocaleString('es-MX'), items: sale.items || [], total: sale.total, received: null, change: 0
+                when: closed.toLocaleString('es-MX'), items: sale.items || [], total: sale.total, received: (sale.received != null ? sale.received : null), change: sale.change || 0
             };
             renderTicketSheet(currentTicketData);
             setTicketShareVisibility();
@@ -3052,6 +3054,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 tables.forEach(t => {
                     if (t.status === 'free') { t.sid = ''; t.pin = ''; t.openedAt = ''; }
                     else if (!t.sid) {
+                        delete t.lastPay;
                         t.sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
                         t.pin = String(Math.floor(1000 + Math.random() * 9000));
                         t.openedAt = new Date().toISOString();
@@ -6039,6 +6042,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 table.payMethod = '';
                 table.transferProof = null;
             } else {
+                // Para el ticket del cliente (QR): forma de pago, recibido y cambio de ESTA cuenta (se borra al abrir una mesa nueva)
+                table.lastPay = { sid: table.sid || '', method: selectedPaymentMethod, received: (cashReceived != null ? cashReceived : null), change: cashChange || 0, total: total, at: new Date().toISOString() };
                 table.status = 'free';
                 table.items = [];
                 table.kitchen = []; table.orderRounds = 0; table.folioN = 0; table.folioDay = '';
@@ -9268,7 +9273,13 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                         d.setFillColor(15, 23, 42); d.roundedRect(M, y, CW, 10, 1.8, 1.8, 'F');
                         d.setTextColor(255, 255, 255); d.setFont('helvetica', 'bold'); d.setFontSize(7); d.text('TOTAL PAGADO', M + 3, y + 6.2);
                         d.setTextColor(252, 211, 77); d.setFontSize(11); d.text(T($m(totalOf(o))) + ' MXN', W - M - 3, y + 6.6, { align: 'right' });
-                        y += 15;
+                        y += 14;
+                        d.setTextColor(15, 23, 42); d.setFontSize(8);
+                        var pay = [];
+                        if (o.method) pay.push(['Forma de pago', T(o.method)]);
+                        if (o.received != null && isFinite(Number(o.received))) { pay.push(['Recibido', T($m(Number(o.received)))]); pay.push(['Cambio', T($m(Number(o.change || 0)))]); }
+                        pay.forEach(function (r, ix) { var last = r[0] === 'Cambio'; d.setFont('helvetica', last ? 'bold' : 'normal'); d.setFontSize(last ? 9 : 8); d.text(r[0], M, y); d.text(r[1], W - M, y, { align: 'right' }); y += last ? 5.5 : 4.5; });
+                        y += 2;
                         d.setTextColor(71, 85, 105); d.setFontSize(8); d.setFont('helvetica', 'bold'); d.text('¡Gracias por tu compra!', W / 2, y, { align: 'center' });
                         d.setFont('helvetica', 'normal'); d.setFontSize(7); d.text('Te esperamos pronto', W / 2, y + 4, { align: 'center' });
                         return y + 4 + M;
@@ -9452,7 +9463,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
             var sale = { id: 'LL-' + o.code, folioNum: webFolioNum(o) || 0, tableName: 'Para llevar · ' + o.name, waiter: 'Para llevar', time: new Date().toLocaleTimeString('es-MX'), closedAt: new Date().toISOString(), method: method, guests: 0, phone: o.phone, proof: '', partial: false, items: its, total: totalOf(o) };
             if (received != null) { sale.received = received; sale.change = change || 0; }
             salesHistory.unshift(sale);
-            markSalePending('LL-' + o.code); saveData(); upd(id, { status: 'entregado', method: method, paidAt: new Date().toISOString() });
+            markSalePending('LL-' + o.code); saveData(); var _uf = { status: 'entregado', method: method, paidAt: new Date().toISOString() }; if (received != null) { _uf.received = Number(received); _uf.change = Number(change || 0); } upd(id, _uf);
             showToast('Cobrado ' + $m(totalOf(o)) + ' (' + method + ')' + (received != null ? ' · Cambio: ' + $m(change || 0) : ''), 'success');
         }
         window.llvPay = function (id, method) {
