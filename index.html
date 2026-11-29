@@ -2272,7 +2272,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 n: n,
                 kind: kind || 'order',
                 note: note || '',
-                round: table.orderRounds || 1,
+                round: (table.kitchen.filter(x => (x.kind || 'order') === 'order').length + 1),
                 at: new Date().toISOString(),
                 status: 'new',
                 tableName: table.name,
@@ -2286,6 +2286,15 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 if (_k.kind === 'cancel') { _k.status = 'served'; _k.servedAt = _k.at; }
                 else { _k.status = 'ready'; _k.readyAt = _k.at; _k.startedAt = _k.at; _k.drinksOnly = true; }
             }
+        }
+        // Número de ronda real = cuántos pedidos (no cancelaciones) lleva la mesa, contando este.
+        // Antes se usaba un contador guardado que podía quedar con valores viejos y marcar "volvió a pedir" en el primer pedido.
+        function kitchenRoundOf(t, k) {
+            try {
+                const list = (t.kitchen || []).filter(x => (x.kind || 'order') === 'order').slice().sort((a, b) => kTime(a.at) - kTime(b.at));
+                const i = list.findIndex(x => x.id === k.id);
+                return i >= 0 ? i + 1 : (k.round || 1);
+            } catch (e) { return k.round || 1; }
         }
         function kTime(at) { const t = new Date(at).getTime(); return isNaN(t) ? 0 : t; }
         function kitchenNumLabel(n) { return '#' + String(((Number(n) || 1) - 1) % 999 + 1).padStart(3, '0'); }
@@ -2494,8 +2503,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                                 <span class="text-3xl font-black text-amber-400">${kitchenNumLabel(k.n)}</span>
                                 <span class="text-xl font-black text-white">${escapeHtmlText(t.name)}</span>
                             </div>
-                            ${isCancel ? '' : ((k.round || 1) > 1
-                                ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-yellow-400 text-slate-950 text-[11px] font-black">🟡 VOLVIÓ A PEDIR (pedido ${k.round})</span>`
+                            ${isCancel ? '' : (kitchenRoundOf(t, k) > 1
+                                ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-yellow-400 text-slate-950 text-[11px] font-black">🟡 VOLVIÓ A PEDIR (pedido ${kitchenRoundOf(t, k)})</span>`
                                 : '<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-emerald-500 text-slate-950 text-[11px] font-black">🟢 NUEVO</span>')}
                             <p class="text-[11px] text-slate-400 font-semibold">${staffAvatarHtml(k.waiter || t.waiter, 26, true)}${escapeHtmlText(k.waiter || t.waiter || '')}${t.guests ? ' · ' + t.guests + ' pers.' : ''} · ${hora}${kitchenTimingText(k)}</p>
                         </div>
