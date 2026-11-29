@@ -2834,9 +2834,15 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 if (!last) return null;
                 const lim = Date.now() - 24 * 3600 * 1000;
                 const list = salesHistory.filter(x => x.sid === last && x.closedAt && new Date(x.closedAt).getTime() > lim);
-                if (!list.length) return null;
-                list.sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt));
-                return list[0];
+                if (list.length) { list.sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt)); return list[0]; }
+                // Respaldo: la copia local de su cuenta (el cliente no lee las ventas del documento privado)
+                const sk = 'pargo_csnap_' + String(table.code || table.id);
+                const snap = JSON.parse(localStorage.getItem(sk) || 'null');
+                if (!snap || snap.sid !== last || !(snap.items || []).length) return null;
+                if (!snap.endedAt) { snap.endedAt = new Date().toISOString(); localStorage.setItem(sk, JSON.stringify(snap)); }
+                if (new Date(snap.endedAt).getTime() < lim) return null;
+                return { id: 'SNAP:' + snap.sid, snap: true, sid: snap.sid, closedAt: snap.endedAt, tableName: snap.tableName, guests: snap.guests,
+                    waiter: snap.waiter, folioNum: snap.folioN, method: snap.method || 'Efectivo', items: snap.items, total: snap.total };
             } catch (e) { return null; }
         }
         function customerTicketBlockHtml(table) {
@@ -2847,8 +2853,23 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 <button onclick="customerGetTicket('${sale.id}')" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl flex items-center justify-center gap-2"><i class="fa-solid fa-file-arrow-down"></i> DESCARGAR MI TICKET PDF</button>
             </div>`;
         }
+        function openTicketModalForSnap(sale) {
+            const closed = new Date(sale.closedAt);
+            currentTicketData = {
+                kind: 'venta', tableId: null, saleFolio: sale.id, businessName: storeConfig.businessName || 'Marisquería Pargo',
+                tableName: sale.tableName, guests: sale.guests, waiter: sale.waiter, folio: (sale.folioNum ? kitchenNumLabel(sale.folioNum) : 'Mesa'), method: sale.method || 'Efectivo',
+                dateStr: closed.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }),
+                timeStr: closed.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
+                when: closed.toLocaleString('es-MX'), items: sale.items || [], total: sale.total, received: null, change: 0
+            };
+            renderTicketSheet(currentTicketData);
+            setTicketShareVisibility();
+            openModal('modal-ticket-receipt');
+            scheduleTicketPdfPrefetch();
+        }
         async function customerGetTicket(folio) {
-            openTicketModalForSale(folio);
+            if (String(folio).indexOf('SNAP:') === 0) { const _t = getCustomerTable(), _s = customerLastSale(_t); if (!_s) return; openTicketModalForSnap(_s); }
+            else openTicketModalForSale(folio);
             await new Promise(r => setTimeout(r, 450));
             try { await downloadTicketPDF(); } catch (e) {}
             closeModal('modal-ticket-receipt');
@@ -8139,6 +8160,17 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
               if (_g === 'ended' || _g === 'ended-free') { const _fw = document.getElementById('customer-farewell'); const _ls = customerLastSale(table); if (!_fw || _fw.getAttribute('data-join') !== (table.status !== 'free' ? '1' : '0') || _fw.getAttribute('data-tk') !== (_ls ? _ls.id : '')) container.innerHTML = customerFarewellHtml(table); if (_ls) setTimeout(function () { askCustomerTicket(_ls); }, 700); footer.innerHTML = ''; return; } }
 
             const total = table.items.reduce((s, i) => s + (i.price * i.qty), 0);
+            // Copia local de SU cuenta: con las ventas en el documento privado el celular del cliente ya no las puede leer,
+            // así que su ticket se arma con esto cuando la mesa se cobra.
+            try {
+                if (table.status !== 'free' && table.items.length && table.sid) {
+                    localStorage.setItem('pargo_csnap_' + String(table.code || table.id), JSON.stringify({
+                        sid: table.sid, at: new Date().toISOString(), tableName: table.name, guests: table.guests || 0, waiter: table.waiter || '',
+                        folioN: table.folioN || 0, method: table.payMethod || '',
+                        items: table.items.map(i => ({ sku: i.sku, name: i.name, price: i.price, qty: i.qty, notes: '' })), total: total
+                    }));
+                }
+            } catch (e) {}
 
             let itemsHtml = '';
             if (table.items.length === 0) {
