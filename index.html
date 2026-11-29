@@ -2402,10 +2402,16 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             const t = tables.find(x => x.id === tableId);
             const k = t && (t.kitchen || []).find(x => x.id === kid);
             if (!k || !k.items[idx]) return;
+            // Anti doble toque: un segundo toque casi inmediato en el mismo platillo se ignora (antes lo desmarcaba)
+            const _gk = tableId + '|' + kid + '|' + idx, _now = Date.now();
+            window.__delivGuard = window.__delivGuard || {};
+            if (_now - (window.__delivGuard[_gk] || 0) < 700) return;
+            window.__delivGuard[_gk] = _now;
             k.items[idx].delivered = !k.items[idx].delivered;
             finishKitchenIfDelivered(k);
-            saveData();
-            refreshAllTableViews();
+            quickRenderWaiter();
+            try { renderAdminLiveMonitor(); } catch (e) {}
+            scheduleSaveRefresh();
             playUiSound('confirm');
         }
         function deliverKitchenAll(tableId, kid) {
@@ -3108,7 +3114,18 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             try { renderAdminLiveMonitor(); } catch (e) {}
             try { checkIdleTables(); } catch (e) {}
         }, 60000);
+        // Si llega un cambio de otro celular justo cuando se toca un botón, repintar borraba el botón y el toque se perdía.
+        // Se registra el toque y se pospone el repintado unos instantes.
+        (function () {
+            const down = () => { window.__ptrAt = Date.now(); }, up = () => { window.__ptrAt = 0; };
+            ['pointerdown', 'touchstart', 'mousedown'].forEach(ev => document.addEventListener(ev, down, { passive: true, capture: true }));
+            ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(ev => document.addEventListener(ev, up, { passive: true, capture: true }));
+        })();
         function refreshAllTableViews() {
+            if (window.__ptrAt && Date.now() - window.__ptrAt < 1200) {
+                if (!window.__refreshDeferred) window.__refreshDeferred = setTimeout(() => { window.__refreshDeferred = null; refreshAllTableViews(); }, 150);
+                return;
+            }
             try { syncMenuDescs(); } catch (e) {}
             try { applyAdminSeed(); } catch (e) {}
             try { if (adminGateNeeded()) updateRoleNavVisibility(); } catch (e) {}
@@ -9166,35 +9183,69 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                 } catch (e) {}
             };
             var llvTkBusy = false;
+            // Ticket PDF del pedido para llevar: se DIBUJA directo con jsPDF (texto), sin tomar "foto" de la pantalla.
+            // La versión anterior capturaba la pantalla con html2canvas y el PDF salía en blanco.
             window.llvTicketPdf = async function () {
                 var o = window._lvLastO;
                 if (!o || llvTkBusy) return;
-                if (typeof html2pdf === 'undefined') { window.llvPop('No se pudo generar el PDF', 'Revisa tu conexión e intenta de nuevo.', '#7f1d1d'); return; }
                 llvTkBusy = true;
-                var box = null;
                 try {
+                    var JsPDF = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF || null;
+                    if (!JsPDF && typeof html2pdf !== 'undefined') {
+                        var tiny = document.createElement('canvas'); tiny.width = 10; tiny.height = 10;
+                        var seed = await html2pdf().set({ jsPDF: { unit: 'mm', format: [80, 100] } }).from(tiny, 'canvas').toPdf().get('pdf');
+                        JsPDF = seed.constructor;
+                    }
+                    if (!JsPDF) { window.llvPop('No se pudo generar el PDF', 'Revisa tu conexión e intenta de nuevo.', '#7f1d1d'); return; }
                     var biz = (MENUCFG && MENUCFG.businessName) || 'Marisquería PARGO';
-                    var lg = logo();
+                    var lg = null; try { lg = logo(); } catch (e) {}
                     var when = o.paidAt ? new Date(o.paidAt) : new Date();
-                    var rows = (o.items || []).map(function (i) {
-                        var pr = priceOf(i), q = Number(i.qty || 0);
-                        return '<tr><td style="padding:5px 0;vertical-align:top;border-bottom:1px dashed #e2e8f0"><b>' + q + '×</b> ' + esc(i.name) + (i.note ? '<div style="font-size:10px;color:#b45309;font-style:italic">' + esc(i.note) + '</div>' : '') + '</td><td style="padding:5px 0 5px 8px;text-align:right;white-space:nowrap;vertical-align:top;border-bottom:1px dashed #e2e8f0">' + $m(pr * q) + '</td></tr>';
-                    }).join('');
-                    box = document.createElement('div');
-                    box.style.cssText = 'width:320px;background:#ffffff;color:#0f172a;font-family:Segoe UI,Roboto,Arial,sans-serif;font-size:12px;padding:18px;box-sizing:border-box';
-                    box.innerHTML = '<div style="text-align:center;padding-bottom:10px;border-bottom:2px solid #0f172a">' + (lg ? '<img src="' + lg + '" style="height:56px;display:block;margin:0 auto 6px;border-radius:12px">' : '') + '<div style="font-weight:900;font-size:17px;text-transform:uppercase;letter-spacing:.5px">' + esc(biz) + '</div><div style="font-size:10px;letter-spacing:3px;color:#64748b;text-transform:uppercase;margin-top:3px">Ticket · Pedido para llevar</div></div>' +
-                        '<div style="padding:10px 0;font-size:11px;line-height:1.7;border-bottom:1px dashed #94a3b8"><div><b>Código:</b> ' + esc(o.code) + '</div><div><b>Cliente:</b> ' + esc(o.name) + '</div><div><b>Fecha:</b> ' + when.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) + ' · ' + when.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) + '</div>' + (o.method ? '<div><b>Pago:</b> ' + esc(o.method) + '</div>' : '') + '</div>' +
-                        '<table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:12px"><tbody>' + rows + '</tbody></table>' +
-                        '<div style="margin-top:10px;padding:10px 12px;background:#0f172a;color:#fff;border-radius:10px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase">Total pagado</span><span style="font-size:18px;font-weight:900;color:#fcd34d">' + $m(totalOf(o)) + ' MXN</span></div>' +
-                        '<div style="text-align:center;margin-top:12px;font-size:11px;color:#475569"><b>¡Gracias por tu compra!</b><br>Te esperamos pronto 🦐</div>';
-                    var stl = document.createElement('style'); stl.id = 'llv-pdf-style'; stl.textContent = 'html.llevar body > div.html2pdf__overlay:not(#a1):not(#a2):not(#a3):not(#a4){display:block!important}'; document.head.appendChild(stl);
-                    var im = box.querySelector('img'); if (im) { try { await im.decode(); } catch (e) {} }
-                    var canvas = await html2pdf().set({ html2canvas: { scale: 2.5, useCORS: true, logging: false, backgroundColor: '#ffffff' } }).from(box).toCanvas().get('canvas');
-                    if (!canvas || !canvas.width || !canvas.height) throw new Error('canvas vacio');
-                    var pageW = 80, margin = 4;
-                    var pageH = Math.ceil(canvas.height / canvas.width * (pageW - margin * 2) + margin * 2) + 2;
+                    var items = o.items || [];
+                    var W = 80, M = 5, CW = W - 2 * M;
+                    // solo caracteres que el PDF puede dibujar (sin emojis)
+                    var T = function (x) { return String(x == null ? '' : x).replace(/[^\u0020-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022]/g, '').trim(); };
+                    var draw = function (d) {
+                        var y = M, dash = function () { try { d.setLineDashPattern([1, 1], 0); } catch (e) {} }, solid = function () { try { d.setLineDashPattern([], 0); } catch (e) {} };
+                        d.setTextColor(15, 23, 42);
+                        if (lg) { try { d.addImage(lg, 'JPEG', W / 2 - 9, y, 18, 18); y += 21; } catch (e) {} }
+                        d.setFont('helvetica', 'bold'); d.setFontSize(12);
+                        d.splitTextToSize(T(biz).toUpperCase(), CW).forEach(function (ln) { d.text(ln, W / 2, y + 3, { align: 'center' }); y += 5; });
+                        d.setFont('helvetica', 'normal'); d.setFontSize(7); d.setTextColor(100, 116, 139);
+                        d.text('TICKET DE COMPRA', W / 2, y + 2, { align: 'center' }); y += 5;
+                        d.setDrawColor(15, 23, 42); d.setLineWidth(0.5); d.line(M, y, W - M, y); y += 5;
+                        d.setTextColor(15, 23, 42); d.setFontSize(8);
+                        var info = [['Código: ', o.code], ['Cliente: ', o.name], ['Fecha: ', when.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' + when.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })]];
+                        info.forEach(function (r) {
+                            d.setFont('helvetica', 'bold'); d.text(r[0], M, y);
+                            var lw = d.getTextWidth(r[0]); d.setFont('helvetica', 'normal');
+                            var ls = d.splitTextToSize(T(r[1]), CW - lw);
+                            d.text(ls, M + lw, y); y += 4 * Math.max(1, ls.length);
+                        });
+                        y += 1; d.setDrawColor(148, 163, 184); d.setLineWidth(0.25); dash(); d.line(M, y, W - M, y); solid(); y += 4;
+                        items.forEach(function (i) {
+                            var q = Number(i.qty || 0), pr = priceOf(i);
+                            d.setFont('helvetica', 'bold'); d.setFontSize(8);
+                            var ls = d.splitTextToSize(q + 'x ' + T(i.name), CW - 18);
+                            d.text(ls, M, y);
+                            d.setFont('helvetica', 'normal'); d.text(T($m(pr * q)), W - M, y, { align: 'right' });
+                            y += 4 * Math.max(1, ls.length);
+                            if (i.note) { d.setFont('helvetica', 'italic'); d.setFontSize(7); d.setTextColor(180, 83, 9); var nl = d.splitTextToSize(T(i.note), CW - 4); d.text(nl, M + 2, y - 0.5); y += 3.4 * nl.length; d.setTextColor(15, 23, 42); }
+                            d.setDrawColor(226, 232, 240); dash(); d.line(M, y - 1.5, W - M, y - 1.5); solid(); y += 1.5;
+                        });
+                        y += 2;
+                        d.setFillColor(15, 23, 42); d.roundedRect(M, y, CW, 10, 1.8, 1.8, 'F');
+                        d.setTextColor(255, 255, 255); d.setFont('helvetica', 'bold'); d.setFontSize(7); d.text('TOTAL PAGADO', M + 3, y + 6.2);
+                        d.setTextColor(252, 211, 77); d.setFontSize(11); d.text(T($m(totalOf(o))) + ' MXN', W - M - 3, y + 6.6, { align: 'right' });
+                        y += 15;
+                        d.setTextColor(71, 85, 105); d.setFontSize(8); d.setFont('helvetica', 'bold'); d.text('¡Gracias por tu compra!', W / 2, y, { align: 'center' });
+                        d.setFont('helvetica', 'normal'); d.setFontSize(7); d.text('Te esperamos pronto', W / 2, y + 4, { align: 'center' });
+                        return y + 4 + M;
+                    };
+                    var H = draw(new JsPDF({ unit: 'mm', format: [W, 400] }));            // 1.ª pasada: medir el alto
+                    var doc = new JsPDF({ unit: 'mm', format: [W, Math.max(60, Math.ceil(H))] });
+                    draw(doc);                                                             // 2.ª pasada: dibujar
                     var fileName = 'Ticket_' + String(biz).replace(/[^a-zA-Z0-9_-]/g, '_') + '_' + o.code + '.pdf';
-                    var blob = await html2pdf().set({ margin: [margin, margin, margin, margin], filename: fileName, image: { type: 'jpeg', quality: 0.95 }, jsPDF: { unit: 'mm', format: [pageW, pageH], orientation: 'portrait' } }).from(canvas, 'canvas').outputPdf('blob');
+                    var blob = doc.output('blob');
                     var url = URL.createObjectURL(blob), a = document.createElement('a');
                     a.href = url; a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
                     setTimeout(function () { URL.revokeObjectURL(url); }, 15000);
@@ -9202,7 +9253,6 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                 } catch (e) {
                     try { console.error('Ticket PDF:', e); } catch (_e) {} window.llvPop('No se pudo generar el PDF', 'Intenta de nuevo con el botón "Descargar ticket PDF".' + (e && e.message ? ' (' + String(e.message).slice(0, 90) + ')' : ''), '#7f1d1d');
                 } finally {
-                    var _st = document.getElementById('llv-pdf-style'); if (_st) _st.remove();
                     llvTkBusy = false;
                 }
             };
