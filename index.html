@@ -2571,7 +2571,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             const lm = document.getElementById('links-menu'); if (lm && !lm.contains(e.target)) closeLinksMenu();
         });
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeTeamMenu(); closeLinksMenu(); } });
-        window.addEventListener('resize', function () { closeTeamMenu(); closeLinksMenu(); }); window.addEventListener('scroll', function () { closeTeamMenu(); closeLinksMenu(); }, true);
+        let _accW = window.innerWidth; window.addEventListener('resize', function () { if (window.innerWidth === _accW) return; _accW = window.innerWidth; closeTeamMenu(); closeLinksMenu(); }); // en el celular la barra del navegador cambia el alto y cerraba el menú window.addEventListener('scroll', function () { closeTeamMenu(); closeLinksMenu(); }, true);
 
         // La barra de abajo (teléfono) se esconde cuando no tiene ningún botón visible
         (function () {
@@ -8110,7 +8110,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             }
             { const _g = customerSessionGate(table);
               if (_g === 'needpin') { const _hasPin = document.getElementById('customer-join-pin'); if (!_hasPin) container.innerHTML = customerPinGateHtml(table); footer.innerHTML = ''; return; }
-              if (_g === 'ended' || _g === 'ended-free') { const _fw = document.getElementById('customer-farewell'); const _ls = customerLastSale(table); if (!_fw || _fw.getAttribute('data-join') !== (table.status !== 'free' ? '1' : '0') || _fw.getAttribute('data-tk') !== (_ls ? _ls.id : '')) container.innerHTML = customerFarewellHtml(table); footer.innerHTML = ''; return; } }
+              if (_g === 'ended' || _g === 'ended-free') { const _fw = document.getElementById('customer-farewell'); const _ls = customerLastSale(table); if (!_fw || _fw.getAttribute('data-join') !== (table.status !== 'free' ? '1' : '0') || _fw.getAttribute('data-tk') !== (_ls ? _ls.id : '')) container.innerHTML = customerFarewellHtml(table); if (_ls) setTimeout(function () { askCustomerTicket(_ls); }, 700); footer.innerHTML = ''; return; } }
 
             const total = table.items.reduce((s, i) => s + (i.price * i.qty), 0);
 
