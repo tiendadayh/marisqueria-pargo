@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#06182a">
-    <script>try{if(new URLSearchParams(location.search).get('vista')==='llevar')document.documentElement.classList.add('llevar');}catch(e){}</script>
+    <script>try{if(new URLSearchParams(location.search).get('vista')==='llevar')document.documentElement.classList.add('llevar');}catch(e){}
+try{if(localStorage.getItem('pargo_theme')==='light')document.documentElement.classList.add('light');}catch(e){}</script>
     <style>html.llevar body > *:not(#llevar-root):not(script):not(#toast-container){display:none!important}
         /* ===== Meseros: tarjetas y formulario ===== */
         .stf-box { background: rgba(2,6,23,.55); border: 1px solid #1e293b; border-radius: 14px; padding: 12px; display: grid; gap: 12px; }
@@ -450,6 +451,71 @@
         input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(251,191,36,.22); }
         @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
     </style>
+
+<style id="pargo-upgrade-css">
+/* ===== Cocina: semáforo de tiempos ===== */
+#kitchen-board .k-sem-green{box-shadow:0 0 0 1px rgba(16,185,129,.40),0 14px 30px -18px rgba(16,185,129,.65)!important}
+#kitchen-board .k-sem-amber{box-shadow:0 0 0 1px rgba(245,158,11,.60),0 0 24px -6px rgba(245,158,11,.60)!important}
+#kitchen-board .k-sem-red{box-shadow:0 0 0 2px rgba(244,63,94,.80),0 0 30px -4px rgba(244,63,94,.80)!important;animation:kRed 1.4s ease-in-out infinite}
+@keyframes kRed{50%{box-shadow:0 0 0 2px rgba(244,63,94,1),0 0 44px 0 rgba(244,63,94,.95)}}
+.k-sembar{height:7px;border-radius:99px;background:rgba(30,41,59,.95);overflow:hidden;margin-top:9px}
+.k-sembar>i{display:block;height:100%;border-radius:99px;transition:width .6s ease}
+.k-sem-green .k-sembar>i{background:linear-gradient(90deg,#10b981,#6ee7b7)}
+.k-sem-amber .k-sembar>i{background:linear-gradient(90deg,#f59e0b,#fde047)}
+.k-sem-red .k-sembar>i{background:linear-gradient(90deg,#f43f5e,#fb7185)}
+.k-semlegend{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:rgba(2,6,23,.6);border:1px solid #1e293b;color:#94a3b8;font-size:11px;font-weight:700}
+.k-semlegend b{display:inline-block;width:9px;height:9px;border-radius:50%}
+.k-semlegend b.g{background:#10b981}.k-semlegend b.a{background:#f59e0b}.k-semlegend b.r{background:#f43f5e}
+/* ===== Menú del cliente: etiquetas ===== */
+.lv-tag{display:inline-flex;align-items:center;gap:4px;margin:5px 6px 0 0;padding:3px 10px;border-radius:999px;font-size:10.5px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;line-height:1.3}
+.lv-tag.chef{background:linear-gradient(135deg,#fde68a,#f59e0b);color:#3b2300;box-shadow:0 4px 12px -4px rgba(245,158,11,.7)}
+.lv-tag.top{background:linear-gradient(135deg,#fb923c,#ef4444);color:#fff;box-shadow:0 4px 12px -4px rgba(239,68,68,.7)}
+.lv-tag.picante{background:#7f1d1d;color:#fecaca;border:1px solid #ef4444}
+.lv-tag.nuevo{background:#0c4a6e;color:#bae6fd;border:1px solid #38bdf8}
+/* ===== Panel ejecutivo (admin) ===== */
+.xd-wrap{border:1px solid rgba(251,191,36,.25);border-radius:22px;padding:18px;background:radial-gradient(circle at 0% 0%,rgba(251,191,36,.10),transparent 45%),linear-gradient(160deg,rgba(15,23,42,.95),rgba(6,24,42,.97));box-shadow:0 18px 40px -22px rgba(0,0,0,.9)}
+.xd-title{font-family:Fraunces,Georgia,serif;font-weight:700;font-size:20px;color:#fff;display:flex;align-items:center;gap:8px}
+.xd-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+@media(min-width:1024px){.xd-kpis{grid-template-columns:repeat(4,1fr)}}
+.xd-kpi{border:1px solid #1e293b;background:rgba(2,6,23,.55);border-radius:16px;padding:12px 14px}
+.xd-kpi small{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8}
+.xd-kpi strong{display:block;margin-top:4px;font-size:24px;font-weight:900;color:#fff;line-height:1.1;word-break:break-word}
+.xd-kpi em{display:block;margin-top:3px;font-size:11px;font-style:normal;font-weight:700;color:#94a3b8}
+.xd-up{color:#34d399!important}.xd-down{color:#fb7185!important}
+.xd-bars{display:flex;align-items:flex-end;gap:5px;height:110px;margin-top:8px}
+.xd-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.xd-bar i{display:block;width:100%;min-height:3px;border-radius:7px 7px 2px 2px;background:linear-gradient(180deg,#fbbf24,#ea580c)}
+.xd-bar.peak i{background:linear-gradient(180deg,#fde047,#f97316);box-shadow:0 0 14px rgba(251,191,36,.6)}
+.xd-bar span{margin-top:4px;font-size:9px;color:#64748b;font-weight:700}
+
+/* ===== Modo claro (invierte la paleta oscura; fotos, logos y video se mantienen con su color) ===== */
+html.light:not(.llevar){filter:invert(1) hue-rotate(180deg);background:#fff}
+html.light:not(.llevar) img,html.light:not(.llevar) video,html.light:not(.llevar) canvas,html.light:not(.llevar) iframe,html.light:not(.llevar) .dish-thumb,html.light:not(.llevar) .no-invert{filter:invert(1) hue-rotate(180deg)}
+#theme-toggle{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9990;width:42px;height:42px;border-radius:50%;border:1px solid rgba(251,191,36,.45);background:rgba(6,24,42,.92);color:#fbbf24;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 8px 22px -8px rgba(0,0,0,.8);transition:transform .15s}
+#theme-toggle:hover{transform:scale(1.08)}
+html.llevar #theme-toggle{display:none}
+/* ===== Plano del salón ===== */
+.fp-wrap{border:1px solid #1e293b;border-radius:20px;padding:16px;background:linear-gradient(160deg,rgba(15,23,42,.9),rgba(6,24,42,.95))}
+.fp-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.fp-head h3{font-family:Fraunces,Georgia,serif;font-size:18px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}
+.fp-leg{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;font-weight:700;color:#94a3b8}
+.fp-leg b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.fp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:22px 14px;padding:14px 6px 6px}
+.fp-t{position:relative;margin:0 auto;width:100%;max-width:130px;aspect-ratio:1/1;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:2px solid;transition:transform .15s}
+.fp-t:hover{transform:translateY(-2px)}
+.fp-t .n{font-weight:900;font-size:15px;color:#fff;line-height:1.1}
+.fp-t .s{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
+.fp-t .m{font-size:11px;font-weight:700;margin-top:3px;color:#cbd5e1}
+.fp-t .ch{position:absolute;width:16px;height:7px;border-radius:5px;background:currentColor;opacity:.55}
+.fp-t .ch.t{top:-11px;left:50%;transform:translateX(-50%)}.fp-t .ch.b{bottom:-11px;left:50%;transform:translateX(-50%)}
+.fp-t .ch.l{left:-11px;top:50%;transform:translateY(-50%) rotate(90deg)}.fp-t .ch.r{right:-11px;top:50%;transform:translateY(-50%) rotate(90deg)}
+.fp-t .ic{position:absolute;top:-9px;right:-7px;font-size:15px}
+.fp-free{color:#10b981;border-color:rgba(16,185,129,.55);background:rgba(16,185,129,.08)}
+.fp-occ{color:#f59e0b;border-color:rgba(245,158,11,.7);background:rgba(245,158,11,.12)}
+.fp-pay{color:#a855f7;border-color:rgba(168,85,247,.75);background:rgba(168,85,247,.14)}
+.fp-ready{animation:fpPulse 1.3s ease-in-out infinite}
+@keyframes fpPulse{50%{box-shadow:0 0 0 4px rgba(16,185,129,.35),0 0 26px rgba(16,185,129,.7)}}
+</style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-orange-500 selection:text-white">
 
@@ -801,6 +867,16 @@
                                     <input type="text" id="catalog-desc" maxlength="250" placeholder="Ej. Camarón, pulpo y caracol" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500">
                                 </div>
                                 <div>
+                                    <label class="block text-slate-300 font-semibold mb-1">Etiqueta del platillo</label>
+                                    <select id="catalog-tag" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500">
+                                        <option value="">Sin etiqueta</option>
+                                        <option value="chef">👨‍🍳 Recomendación del chef</option>
+                                        <option value="top">🔥 Más pedido</option>
+                                        <option value="picante">🌶️ Picante</option>
+                                        <option value="nuevo">✨ Nuevo</option>
+                                    </select>
+                                </div>
+                                <div>
                                     <label class="block text-slate-300 font-semibold mb-1">Categoría</label>
                                     <select id="catalog-category" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500">
                                         <option value="entradas">Entradas</option>
@@ -982,6 +1058,8 @@
                         <div id="corte-range-chips" class="flex flex-wrap items-center gap-2"></div>
                         <span id="corte-range-label" class="text-[11px] text-slate-500 ml-auto capitalize"></span>
                     </div>
+
+                    <div id="exec-dash"></div>
 
                     <!-- 1. Resumen general -->
                     <div class="caja-sec"><span class="caja-num">1</span><div><h3>Resumen general</h3><p>Total de dinero cobrado sumando meseros y web.</p></div></div>
@@ -1178,6 +1256,7 @@
                                 <div class="p-3 border-t border-slate-800 space-y-3">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <button onclick="exportBackup()" class="caja-tool bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30"><i class="fa-solid fa-download"></i> Descargar respaldo</button>
+                                        <button onclick="exportSalesOnlyBackup()" class="caja-tool bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border-teal-500/30"><i class="fa-solid fa-receipt"></i> Descargar solo ventas</button>
                                         <button onclick="document.getElementById('backup-file').click()" class="caja-tool bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border-sky-500/30"><i class="fa-solid fa-upload"></i> Restaurar respaldo</button>
                                         <input type="file" id="backup-file" accept="application/json,.json" class="hidden" onchange="importBackup(this)">
                                         <button onclick="openVoidLog()" class="caja-tool bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600"><i class="fa-solid fa-ban"></i> Ventas anuladas <b id="void-count" class="text-rose-300">0</b></button>
@@ -2571,7 +2650,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             const isCancel = k.kind === 'cancel';
             const timeCls = k.status === 'ready'
                 ? 'bg-emerald-500/20 text-emerald-300'
-                : (mins >= 20 ? 'bg-rose-500/30 text-rose-200 animate-pulse' : (mins >= 10 ? 'bg-amber-500/25 text-amber-200' : 'bg-slate-800 text-slate-300'));
+                : (mins >= 20 ? 'bg-rose-500/30 text-rose-200 animate-pulse' : (mins >= 10 ? 'bg-amber-500/25 text-amber-200' : 'bg-emerald-500/20 text-emerald-300'));
+            const tl = (isCancel || k.status === 'ready') ? '' : (mins >= 20 ? 'red' : (mins >= 10 ? 'amber' : 'green'));
             const border = isCancel ? 'border-rose-500/70 bg-rose-950/40'
                 : (k.status === 'ready' ? 'border-emerald-500/50 bg-emerald-950/20'
                 : (k.status === 'cooking' ? 'border-orange-500/60 bg-orange-950/20' : 'border-amber-500/60 bg-slate-900'));
@@ -2612,7 +2692,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             }
             else actions = '<p class="flex-1 text-center text-xs font-bold text-emerald-300 py-2">✅ Listo · esperando a que la mesera lo entregue</p>';
             return `
-                <div class="rounded-2xl border-2 ${border} p-3 shadow-xl">
+                <div class="rounded-2xl border-2 ${border} p-3 shadow-xl${tl ? ' k-sem k-sem-' + tl : ''}">
                     <div class="flex items-start justify-between gap-2 pb-2 border-b border-slate-800">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-baseline gap-x-2">
@@ -2628,6 +2708,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                     </div>
                     ${isCancel ? `<p class="mt-2 px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-black">🚫 CANCELAR / NO PREPARAR${k.note ? ' · ' + escapeHtmlText(k.note) : ''}</p>`
                         : (k.note ? `<p class="mt-2 px-3 py-1 rounded-lg bg-sky-700/60 text-sky-100 text-[11px] font-bold">${escapeHtmlText(k.note)}</p>` : '')}
+                    ${tl ? `<div class="k-sembar" title="Tiempo de espera"><i style="width:${Math.min(100, Math.round(mins / 20 * 100))}%"></i></div>` : ''}
                     <div class="py-1">${rows}</div>
                     <div class="flex gap-2 pt-2">${actions}</div>
                 </div>`;
@@ -2646,8 +2727,11 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             cols.forEach(c => { counts[c.key] = all.filter(x => x.k.status === c.key).length + webCards(c.key).length; });
             const cnt = document.getElementById('kitchen-counters');
             const _ns = Math.max(1, Math.min(3, Number(storeConfig.kitchenStations) || 1));
+            const _late = all.filter(x => x.k.status !== 'ready' && x.k.kind !== 'cancel' && kitchenElapsedMin(x.k.at) >= 20).length;
             if (cnt) cnt.innerHTML = `
- <span class="px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 font-bold">Pedidos hoy ${kitchenOrdersToday()}</span>
+ <span class="k-semlegend"><b class="g"></b>menos de 10 min <b class="a"></b>10–20 <b class="r"></b>más de 20</span>
+                ${_late ? `<span class="px-2.5 py-1 rounded-full bg-rose-500/25 text-rose-200 border border-rose-500/50 font-black animate-pulse">⚠️ ${_late} con retraso</span>` : ''}
+                <span class="px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 font-bold">Pedidos hoy ${kitchenOrdersToday()}</span>
                 ${(() => { const st = prepStatsFor(localDayKey()); return st.count ? `<span class="px-2.5 py-1 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-bold">⏱ Prom. cocina ${st.cook} min · total ${st.total} min</span>` : ''; })()}
                 <button type="button" onclick="cycleKitchenStations()" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-200 border border-slate-600 font-bold" title="Cuántos pedidos se preparan a la vez">👨‍🍳 Cocinas: ${_ns}</button>
                 <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Nuevos ${counts.new}</span>
@@ -2667,6 +2751,24 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                         ${cards.length ? cards.map(c => c.html).join('') : '<div class="py-8 text-center text-xs text-slate-600 border border-dashed border-slate-800 rounded-2xl">Sin pedidos</div>'}
                     </div>`;
             }).join('');
+            try { kitchenLateAlert(all); } catch (e) {}
+        }
+        // Aviso (una sola vez por pedido) cuando un pedido cruza los 20 minutos
+        const _kLateSeen = {};
+        function kitchenLateAlert(all) {
+            const ids = {};
+            all.forEach(x => {
+                const k = x.k; if (k.status === 'ready' || k.kind === 'cancel') return;
+                const m = kitchenElapsedMin(k.at); ids[k.id] = 1;
+                if (m >= 20 && !_kLateSeen[k.id]) {
+                    _kLateSeen[k.id] = 1;
+                    if (currentRole === 'kitchen') {
+                        showToast(`⏰ ${x.t.name} lleva ${m} min esperando`, 'warning');
+                        if (storeConfig.soundAlerts) { try { alertChime(); } catch (e) {} }
+                    }
+                }
+            });
+            Object.keys(_kLateSeen).forEach(id => { if (!ids[id]) delete _kLateSeen[id]; });
         }
 
         // --- Menú Accesos (Mesera / Cocina / Vista Cliente / Para llevar) y menú Enlaces ---
@@ -3059,7 +3161,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             try { applyAdminSeed(); } catch (e) {}
             updateRoleNavVisibility();
             initFirebaseSync();
-            setInterval(() => { if (currentRole === 'kitchen') renderKitchenView(); }, 30000);
+            setInterval(() => { if (currentRole === 'kitchen') renderKitchenView(); }, 15000);
         });
 
         function unlockAudioContextOnce() {
@@ -6344,7 +6446,33 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             return cards;
         }
 
+        function renderFloorPlan() {
+            const grid = document.getElementById('admin-live-grid'); if (!grid) return;
+            let fp = document.getElementById('admin-floor');
+            if (!fp) { fp = document.createElement('div'); fp.id = 'admin-floor'; grid.insertAdjacentElement('beforebegin', fp); }
+            const money = n => '$' + (Number(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
+            const tiles = tables.map(t => {
+                const total = (t.items || []).reduce((s, i) => s + i.price * i.qty, 0);
+                const ks = (typeof tableKitchenState === 'function') ? tableKitchenState(t) : '';
+                const cls = t.status === 'paying' ? 'fp-pay' : t.status === 'occupied' ? 'fp-occ' : 'fp-free';
+                const lbl = t.status === 'paying' ? 'Cuenta' : t.status === 'occupied' ? 'Ocupada' : 'Libre';
+                let mins = '';
+                if (t.status !== 'free' && t.openedAt) { const m = Math.max(0, Math.round((Date.now() - new Date(t.openedAt).getTime()) / 60000)); mins = m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; }
+                const seats = Math.max(2, Math.min(4, Number(t.guests) || 4));
+                const chairs = ['t', 'b', 'l', 'r'].slice(0, seats).map(c => `<span class="ch ${c}"></span>`).join('');
+                const icon = t.calling ? '🙋' : (ks === 'ready' ? '🍽️' : (ks ? '👨‍🍳' : ''));
+                const tip = `${t.name} · ${lbl}${t.waiter ? ' · ' + t.waiter : ''}${t.guests ? ' · ' + t.guests + ' pers.' : ''}${total ? ' · ' + money(total) : ''}`;
+                return `<div class="fp-t ${cls}${ks === 'ready' ? ' fp-ready' : ''}" title="${escapeHtmlText(tip)}">${chairs}${icon ? `<span class="ic">${icon}</span>` : ''}
+                    <span class="n">${escapeHtmlText(t.name)}</span><span class="s">${lbl}</span>
+                    <span class="m">${t.status === 'free' ? '&nbsp;' : (total ? money(total) : (t.guests ? t.guests + ' pers.' : '&nbsp;'))}</span>
+                    ${mins ? `<span class="m" style="font-size:10px;color:#94a3b8">⏱ ${mins}</span>` : ''}</div>`;
+            }).join('');
+            fp.innerHTML = `<div class="fp-wrap"><div class="fp-head"><h3><i class="fa-solid fa-chair" style="color:#fbbf24"></i> Plano del salón</h3>
+                <div class="fp-leg"><span><b style="background:#10b981"></b>Libre</span><span><b style="background:#f59e0b"></b>Ocupada</span><span><b style="background:#a855f7"></b>Cuenta pedida</span><span>🍽️ Comida lista · 🙋 Llama</span></div></div>
+                <div class="fp-grid">${tiles || '<p class="text-xs text-slate-500">No hay mesas registradas.</p>'}</div></div>`;
+        }
         function renderAdminLiveMonitor() {
+            setTimeout(() => { try { renderFloorPlan(); } catch (e) { console.warn('floor', e); } }, 0);
             const grid = document.getElementById('admin-live-grid');
             grid.innerHTML = '';
             { let sum = document.getElementById('admin-live-summary');
@@ -6966,6 +7094,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             const urlInput = document.getElementById('catalog-image-url').value.trim();
 
             const desc = document.getElementById('catalog-desc').value.trim();
+            const tag = (document.getElementById('catalog-tag') || {}).value || '';
             const image = uploadedBase64Photo || urlInput || menuIcon(category);
 
             if (id) {
@@ -6977,6 +7106,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                     prod.category = category;
                     prod.available = available;
                     prod.desc = desc;
+                    prod.tag = tag;
                     prod.image = image;
                 }
                 showToast(`Platillo ${name} actualizado`, 'success');
@@ -6989,6 +7119,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                     price,
                     available,
                     desc,
+                    tag,
                     image
                 });
                 showToast(`¡Platillo ${name} registrado!`, 'success');
@@ -7036,6 +7167,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             document.getElementById('catalog-price').value = prod.price;
             document.getElementById('catalog-category').value = prod.category;
             document.getElementById('catalog-desc').value = prod.desc || '';
+            { const _t = document.getElementById('catalog-tag'); if (_t) _t.value = prod.tag || ''; }
             document.getElementById('catalog-available').value = isItemAvailable(prod) ? 'true' : 'false';
             document.getElementById('catalog-image-url').value = prod.image.startsWith('data:') ? '' : prod.image;
 
@@ -7421,7 +7553,54 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 return [s.id, lbl, s.tableName, s.waiter, s.method, s.phone].join(' ').toLowerCase().indexOf(q) >= 0;
             });
         }
+        function renderExecDash() {
+            const box = document.getElementById('exec-dash'); if (!box) return;
+            const money = n => '$' + (Number(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
+            const SH = corteBase();
+            const total = SH.reduce((a, s) => a + (Number(s.total) || 0), 0);
+            const cnt = SH.length;
+            const avg = cnt ? total / cnt : 0;
+            const people = SH.reduce((a, s) => a + (Number(s.guests) || 0), 0);
+            // Comparativo contra el mismo día de la semana pasada (solo cuando se mira un día)
+            const multi = ['week', 'month', 'year', 'all'].indexOf(corteRange) >= 0;
+            let cmp = '<em>Periodo seleccionado</em>', cmpCls = '';
+            if (!multi) {
+                const ref = corteRange === 'today' ? localDayKey() : corteRange === 'yesterday' ? dayKeyAgo(1) : corteDayPicked();
+                const p = ref.split('-').map(Number); const d = new Date(p[0], p[1] - 1, p[2]); d.setDate(d.getDate() - 7);
+                const prevKey = dayKeyOf(d);
+                const prev = salesHistory.filter(s => saleDayKey(s) === prevKey).reduce((a, s) => a + (Number(s.total) || 0), 0);
+                if (prev > 0) { const pc = (total - prev) / prev * 100; cmpCls = pc >= 0 ? 'xd-up' : 'xd-down'; cmp = `<em class="${cmpCls}">${pc >= 0 ? '▲' : '▼'} ${Math.abs(pc).toFixed(0)}% vs mismo día sem. pasada (${money(prev)})</em>`; }
+                else cmp = '<em>Sin venta el mismo día de la semana pasada</em>';
+            }
+            // Platillo estrella
+            const dishes = {};
+            SH.forEach(s => (s.items || []).forEach(i => { dishes[i.name] = (dishes[i.name] || 0) + (Number(i.qty) || 0); }));
+            const star = Object.keys(dishes).sort((a, b) => dishes[b] - dishes[a])[0];
+            // Horas pico
+            const hrs = new Array(24).fill(0);
+            SH.forEach(s => { if (s.closedAt) { const h = new Date(s.closedAt).getHours(); hrs[h] += Number(s.total) || 0; } });
+            const used = hrs.map((v, h) => v > 0 ? h : -1).filter(h => h >= 0);
+            let bars = '<p class="text-xs text-slate-500 py-6 text-center w-full">Aún no hay ventas para graficar.</p>', peakTxt = '—';
+            if (used.length) {
+                const lo = Math.min.apply(null, used), hi = Math.max.apply(null, used);
+                const mx = Math.max.apply(null, hrs); const pk = hrs.indexOf(mx);
+                peakTxt = String(pk).padStart(2, '0') + ':00 – ' + String((pk + 1) % 24).padStart(2, '0') + ':00';
+                bars = '';
+                for (let h = lo; h <= hi; h++) bars += `<div class="xd-bar${h === pk ? ' peak' : ''}" title="${String(h).padStart(2, '0')}:00 · ${money(hrs[h])}"><i style="height:${Math.max(3, Math.round(hrs[h] / mx * 100))}%"></i><span>${h}h</span></div>`;
+            }
+            box.innerHTML = `<div class="xd-wrap">
+                <div class="xd-title"><i class="fa-solid fa-chart-line" style="color:#fbbf24"></i> Panel ejecutivo</div>
+                <div class="xd-kpis">
+                    <div class="xd-kpi"><small>Venta del periodo</small><strong>${money(total)}</strong>${cmp}</div>
+                    <div class="xd-kpi"><small>Ticket promedio</small><strong>${money(avg)}</strong><em>${cnt} cuenta${cnt === 1 ? '' : 's'}${people ? ' · ' + people + ' personas' : ''}</em></div>
+                    <div class="xd-kpi"><small>Platillo estrella</small><strong style="font-size:17px">${star ? escapeHtmlText(star) : '—'}</strong><em>${star ? dishes[star] + ' pzas vendidas' : 'Sin ventas'}</em></div>
+                    <div class="xd-kpi"><small>Hora pico</small><strong style="font-size:19px">${peakTxt}</strong><em>Mayor venta del periodo</em></div>
+                </div>
+                <div class="mt-4"><small style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8">Ventas por hora</small><div class="xd-bars">${bars}</div></div>
+            </div>`;
+        }
         function renderAdminReports() {
+            setTimeout(() => { try { renderExecDash(); } catch (e) { console.warn('exec-dash', e); } }, 0);
             try { updateCloudSizeBadge(); } catch (e) {}
             { const _cd = document.getElementById('corte-date'); if (_cd && !_cd.value) _cd.value = localDayKey(); }
             { const _op = document.getElementById('owner-phone-input'); if (_op && document.activeElement !== _op) _op.value = (storeConfig.ownerPhone || '').replace(/^52/, ''); }
@@ -8257,6 +8436,20 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 showToast('Respaldo descargado. Guárdalo en un lugar seguro: incluye claves de las meseras.', 'success');
             } catch (e) { showToast('No se pudo crear el respaldo', 'error'); }
         }
+        // Respaldo ligero: SOLO ventas (sin meseras, claves, mesas ni menú)
+        function exportSalesOnlyBackup() {
+            try {
+                if (!salesHistory || salesHistory.length === 0) { showToast('No hay ventas registradas para guardar', 'warning'); return; }
+                const data = { app: 'pargo-pos-ventas', version: 1, exportedAt: new Date().toISOString(), salesHistory };
+                const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'ventas-pos-' + localDayKey() + '.json';
+                document.body.appendChild(a); a.click();
+                setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+                showToast('Ventas descargadas (' + salesHistory.length + '). Este archivo no sirve para restaurar el sistema.', 'success');
+            } catch (e) { showToast('No se pudieron descargar las ventas', 'error'); }
+        }
         function importBackup(input) {
             const f = input && input.files && input.files[0];
             if (!f) return;
@@ -8264,6 +8457,7 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             r.onload = () => {
                 try {
                     const d = JSON.parse(r.result);
+                    if (d && d.app === 'pargo-pos-ventas') { showToast('Este archivo solo trae ventas. Para restaurar usa un respaldo completo (respaldo-pos-...json)', 'warning'); return; }
                     if (!d || d.app !== 'pargo-pos' || !Array.isArray(d.tables) || !Array.isArray(d.salesHistory)) throw new Error('formato');
                     if (!confirm('Esto REEMPLAZA mesas, meseras, menú y ventas de este equipo y de la nube con el respaldo del ' + String(d.exportedAt || '').slice(0, 10) + '. ¿Continuar?')) return;
                     const keepAuth = storeConfig.adminAuth;
@@ -9420,7 +9614,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                 var body = cats.map(function (c) {
                     var list = avail.filter(function (p) { return p.category === c.key; });
                     return `<section id="cat-${c.key}" class="lv-sec"><div class="lv-cat"><div class="lv-cat-head"><h2>${esc(c.label)}</h2><span class="lv-count">${list.length} ${list.length === 1 ? 'opción' : 'opciones'}</span></div><div class="lv-grid">` + list.map(function (p) {
-                        return `<div class="lv-card${p.available === false ? ' off' : ''}" data-n="${numMap()[p.sku] || ''}" data-q="${esc(norm(p.name + ' ' + (p.desc || '')))}"><div class="lv-text"><div class="lv-line1"><span class="lv-name">${esc(p.name)}</span><span class="lv-dots"></span><span class="lv-price">${$m(p.price)}</span></div>${p.desc ? `<div class="lv-desc">${esc(p.desc)}</div>` : '<div style="height:8px"></div>'}<div class="lv-act"><span id="ctl-${p.sku}">${ctl(p.sku)}</span></div><div id="note-${p.sku}">${noteBox(p.sku)}</div></div><div class="lv-imgbox" style="${dishBgStyle(p.image)}" onclick="llvZoom('${p.sku}')">${numBadge(p.sku).replace('class="lv-num"', 'class="lv-num lv-num-abs"')}<img class="lv-img" loading="lazy" decoding="async" alt="${esc(p.name)}" src="${esc(p.image || menuIcon(p.category))}" onerror="this.onerror=null;this.src=menuIcon('${c.key}')"></div></div>`;
+                        return `<div class="lv-card${p.available === false ? ' off' : ''}" data-n="${numMap()[p.sku] || ''}" data-q="${esc(norm(p.name + ' ' + (p.desc || '')))}"><div class="lv-text"><div class="lv-line1"><span class="lv-name">${esc(p.name)}</span><span class="lv-dots"></span><span class="lv-price">${$m(p.price)}</span></div>${window.pargoTagBadge ? window.pargoTagBadge(p) : ''}${p.desc ? `<div class="lv-desc">${esc(p.desc)}</div>` : '<div style="height:8px"></div>'}<div class="lv-act"><span id="ctl-${p.sku}">${ctl(p.sku)}</span></div><div id="note-${p.sku}">${noteBox(p.sku)}</div></div><div class="lv-imgbox" style="${dishBgStyle(p.image)}" onclick="llvZoom('${p.sku}')">${numBadge(p.sku).replace('class="lv-num"', 'class="lv-num lv-num-abs"')}<img class="lv-img" loading="lazy" decoding="async" alt="${esc(p.name)}" src="${esc(p.image || menuIcon(p.category))}" onerror="this.onerror=null;this.src=menuIcon('${c.key}')"></div></div>`;
                     }).join('') + '</div></div></section>';
                 }).join('');
                 var consulta = '<div style="margin:0 0 14px;padding:12px;border-radius:14px;background:#0f172a;border:1px solid #1e293b"><div style="font-size:13px;font-weight:800;color:#e2e8f0;margin-bottom:6px">🔎 ¿Ya hiciste un pedido hoy? Consulta cómo va</div><div style="display:flex;gap:8px"><input id="llv-code" class="lv-in" maxlength="4" autocapitalize="characters" placeholder="Tu código (4 letras)" style="margin:0;flex:1;text-transform:uppercase"><button onclick="llvFind()" style="padding:0 16px;border-radius:12px;background:#0284c7;color:#fff;font-weight:800">Ver</button></div><p id="llv-find-err" style="color:#fb7185;font-size:12px;min-height:14px;margin:6px 0 0"></p></div>';
@@ -10122,5 +10316,24 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
     })();
     </script>
+<button id="theme-toggle" type="button" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar tema" onclick="pargoToggleTheme()">🌙</button>
+<script id="pargo-upgrade-js">
+window.pargoToggleTheme = function () {
+    var h = document.documentElement, light = !h.classList.contains('light');
+    h.classList.toggle('light', light);
+    try { localStorage.setItem('pargo_theme', light ? 'light' : 'dark'); } catch (e) {}
+    pargoThemeIcon();
+};
+function pargoThemeIcon() { var b = document.getElementById('theme-toggle'); if (b) b.textContent = document.documentElement.classList.contains('light') ? '☀️' : '🌙'; }
+pargoThemeIcon();
+window.pargoTagBadge = function (p) {
+    try {
+        var t = p && p.tag;
+        if (!t && p && /picante|diabla|enchilad/i.test((p.name || '') + ' ' + (p.desc || ''))) t = 'picante';
+        var M = { chef: '👨‍🍳 Recomendación del chef', top: '🔥 Más pedido', picante: '🌶️ Picante', nuevo: '✨ Nuevo' };
+        return M[t] ? '<span class="lv-tag ' + t + '">' + M[t] + '</span>' : '';
+    } catch (e) { return ''; }
+};
+</script>
 </body>
 </html>
