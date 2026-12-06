@@ -502,7 +502,10 @@ html.llevar #theme-toggle{display:none}
 .fp-leg b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 .fp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:22px 14px;padding:14px 6px 6px}
 .fp-t{position:relative;margin:0 auto;width:100%;max-width:130px;aspect-ratio:1/1;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:2px solid;transition:transform .15s}
-.fp-t:hover{transform:translateY(-2px)}
+.fp-t{cursor:pointer}.fp-t:hover{transform:translateY(-2px)}.fp-t:focus-visible{outline:2px solid #fbbf24;outline-offset:4px}
+.mon-card{scroll-margin-top:96px}
+.mon-card.mon-hl{box-shadow:0 0 0 3px #fbbf24,0 0 28px rgba(251,191,36,.45);transition:box-shadow .25s}
+.fp-hint{font-weight:600;color:#64748b}
 .fp-t .n{font-weight:900;font-size:15px;color:#fff;line-height:1.1}
 .fp-t .s{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
 .fp-t .m{font-size:11px;font-weight:700;margin-top:3px;color:#cbd5e1}
@@ -6446,6 +6449,15 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
             return cards;
         }
 
+        function focusMonCard(tableId) {
+            const el = document.getElementById('mon-card-' + tableId);
+            if (!el) return;
+            document.querySelectorAll('.mon-card.mon-hl').forEach(c => c.classList.remove('mon-hl'));
+            window._monFocus = { id: tableId, until: Date.now() + 2500 };
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('mon-hl');
+            setTimeout(() => { const c = document.getElementById('mon-card-' + tableId); if (c) c.classList.remove('mon-hl'); }, 2500);
+        }
         function renderFloorPlan() {
             const grid = document.getElementById('admin-live-grid'); if (!grid) return;
             let fp = document.getElementById('admin-floor');
@@ -6462,13 +6474,13 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                 const chairs = ['t', 'b', 'l', 'r'].slice(0, seats).map(c => `<span class="ch ${c}"></span>`).join('');
                 const icon = t.calling ? '🙋' : (ks === 'ready' ? '🍽️' : (ks ? '👨‍🍳' : ''));
                 const tip = `${t.name} · ${lbl}${t.waiter ? ' · ' + t.waiter : ''}${t.guests ? ' · ' + t.guests + ' pers.' : ''}${total ? ' · ' + money(total) : ''}`;
-                return `<div class="fp-t ${cls}${ks === 'ready' ? ' fp-ready' : ''}" title="${escapeHtmlText(tip)}">${chairs}${icon ? `<span class="ic">${icon}</span>` : ''}
+                return `<div class="fp-t ${cls}${ks === 'ready' ? ' fp-ready' : ''}" title="${escapeHtmlText(tip)}" role="button" tabindex="0" onclick="focusMonCard(${t.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();focusMonCard(${t.id})}">${chairs}${icon ? `<span class="ic">${icon}</span>` : ''}
                     <span class="n">${escapeHtmlText(t.name)}</span><span class="s">${lbl}</span>
                     <span class="m">${t.status === 'free' ? '&nbsp;' : (total ? money(total) : (t.guests ? t.guests + ' pers.' : '&nbsp;'))}</span>
                     ${mins ? `<span class="m" style="font-size:10px;color:#94a3b8">⏱ ${mins}</span>` : ''}</div>`;
             }).join('');
             fp.innerHTML = `<div class="fp-wrap"><div class="fp-head"><h3><i class="fa-solid fa-chair" style="color:#fbbf24"></i> Plano del salón</h3>
-                <div class="fp-leg"><span><b style="background:#10b981"></b>Libre</span><span><b style="background:#f59e0b"></b>Ocupada</span><span><b style="background:#a855f7"></b>Cuenta pedida</span><span>🍽️ Comida lista · 🙋 Llama</span></div></div>
+                <div class="fp-leg"><span class="fp-hint">Toca una mesa para ver su detalle</span><span>🍽️ Comida lista · 🙋 Llama</span></div></div>
                 <div class="fp-grid">${tiles || '<p class="text-xs text-slate-500">No hay mesas registradas.</p>'}</div></div>`;
         }
         function renderAdminLiveMonitor() {
@@ -6595,6 +6607,8 @@ html.admin-auth-open::-webkit-scrollbar, html.admin-auth-open *::-webkit-scrollb
                     : `<div class="rounded-xl border border-dashed border-slate-700/70 py-4 text-center text-[11px] text-slate-500">Sin platillos en la orden</div>`;
                 const card = document.createElement('div');
                 card.className = `mon-card ${stCls} p-4 min-h-[260px] ${_ti.cardCls}`;
+                card.id = 'mon-card-' + table.id;
+                if (window._monFocus && window._monFocus.id === table.id && Date.now() < window._monFocus.until) card.classList.add('mon-hl');
                 const seats = Math.min(10, Math.max(4, table.guests || 0));
                 const filled = Math.min(table.guests || 0, seats);
                 const chairs = Array.from({ length: seats }, (_, ci) => `<span class="mesa-chair ${ci < filled ? 'on' : ''}" style="transform:translate(-50%,-50%) rotate(${(ci * 360 / seats).toFixed(1)}deg) translateY(-62px)"></span>`).join('');
