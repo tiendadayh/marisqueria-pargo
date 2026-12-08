@@ -554,13 +554,8 @@ html.llevar #theme-toggle{display:none}
                                         <option value="tragos">Tragos y Copas</option>
                                     </select>
                                 </div>
-                                <div>
-                                    <label class="block text-slate-300 font-semibold mb-1">Disponibilidad</label>
-                                    <select id="catalog-available" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:border-orange-500">
-                                        <option value="true">🟢 Disponible</option>
-                                        <option value="false">🔴 Agotado</option>
-                                    </select>
-                                </div>
+                                <!-- La disponibilidad se cambia desde la lista del menú; aquí solo se conserva la que ya tiene el platillo (nuevo = disponible) -->
+                                <input type="hidden" id="catalog-available" value="true">
                             </div>
 
                             <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-2">

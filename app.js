@@ -2703,8 +2703,9 @@
             printAllTablesMode = false;
             const tableId = parseInt(document.getElementById('print-selected-table-select').value) || tables[0]?.id;
             const table = tables.find(t => t.id === tableId) || tables[0];
-            const safeName = (storeConfig.businessName || 'Menu_QR').replace(/[^a-zA-Z0-9_-]/g, '_');
-            const fileName = `${safeName}_${table ? table.code : 'MESA-1'}.pdf`;
+            // El archivo lleva el nombre del restaurante tal cual (con acentos), sin símbolos no permitidos
+            const cleanPart = t => String(t || '').replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+            const fileName = `Menu ${cleanPart(storeConfig.businessName) || 'Marisquería Pargo'} - ${cleanPart(table ? table.name : 'Mesa 1')}.pdf`;
 
             // Hojas a tamaño real (carta) fuera de pantalla, una tras otra con salto de página
             const data = buildPrintPages();
@@ -5463,6 +5464,34 @@
             showToast('Menú base restablecido', 'info');
         }
 
+        // Categoría elegida en los botones del catálogo ('' = todo)
+        var adminCatFilter = '';
+        function setAdminCatFilter(key) {
+            adminCatFilter = key;
+            const search = document.getElementById('catalog-search');
+            if (search) search.value = '';
+            renderAdminCatalog();
+            const scroller = document.getElementById('catalog-table-body').closest('.overflow-x-auto');
+            if (scroller) scroller.scrollTop = 0;
+        }
+        function adminCatKey(p) { return MENU_CATEGORIES.some(c => c.key === p.category) ? p.category : ''; }
+        function renderAdminCatChips(searching) {
+            const cards = document.getElementById('catalog-cards-mobile');
+            if (!cards) return;
+            let box = document.getElementById('catalog-cat-chips');
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'catalog-cat-chips';
+                box.className = 'flex flex-wrap gap-1.5 px-4 py-2.5 border-b border-slate-800';
+                cards.parentNode.insertBefore(box, cards);
+            }
+            const used = MENU_CATEGORIES.filter(c => catalog.some(p => p.category === c.key));
+            if (adminCatFilter && !used.some(c => c.key === adminCatFilter)) adminCatFilter = '';
+            const active = searching ? '' : adminCatFilter;
+            box.innerHTML = [{ key: '', label: 'Todo', emoji: '📋' }].concat(used).map(c =>
+                `<button type="button" onclick="setAdminCatFilter('${c.key}')" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold border ${active === c.key ? 'bg-orange-600 border-orange-600 text-white' : 'bg-slate-950 border-slate-700 text-slate-300'}">${c.emoji} ${c.label}</button>`).join('');
+        }
+
         function renderAdminCatalog() {
             const tbody = document.getElementById('catalog-table-body');
             document.getElementById('catalog-count').textContent = catalog.length;
@@ -5472,7 +5501,11 @@
 
             const q = ((document.getElementById('catalog-search') || {}).value || '').trim().toLowerCase();
             const _sortedCat = catalogByNumber();
-            const shown = q ? _sortedCat.filter(p => (p.name + ' ' + menuCategoryLabel(p.category) + ' ' + (p.desc || '')).toLowerCase().includes(q) || String(dishNum(p)) === q) : _sortedCat;
+            renderAdminCatChips(!!q);
+            // Al buscar se revisa todo el menú; sin búsqueda se respeta la categoría elegida
+            const shown = q ? _sortedCat.filter(p => (p.name + ' ' + menuCategoryLabel(p.category) + ' ' + (p.desc || '')).toLowerCase().includes(q) || String(dishNum(p)) === q)
+                : _sortedCat.filter(p => !adminCatFilter || p.category === adminCatFilter);
+            let lastCat = null;
             if (q && shown.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-500">No se encontró ningún platillo con ese nombre.</td></tr>';
                 if (cards) cards.innerHTML = '<p class="p-6 text-center text-slate-500 text-xs">No se encontró ningún platillo con ese nombre.</p>';
@@ -5481,6 +5514,21 @@
 
             shown.forEach(prod => {
                 const available = isItemAvailable(prod);
+                const catKey = adminCatKey(prod);
+                if (catKey !== lastCat) {
+                    lastCat = catKey;
+                    const cat = MENU_CATEGORIES.find(c => c.key === catKey) || { label: 'Otros', emoji: '🍽️' };
+                    const title = `${cat.emoji} ${cat.label} (${shown.filter(p => adminCatKey(p) === catKey).length})`;
+                    const head = document.createElement('tr');
+                    head.innerHTML = `<td colspan="5" class="px-3 py-2.5 bg-slate-800 text-amber-400 text-[13px] font-black uppercase tracking-wide">${title}</td>`;
+                    tbody.appendChild(head);
+                    if (cards) {
+                        const h = document.createElement('div');
+                        h.className = 'px-3 py-2 rounded-xl bg-slate-800 text-amber-400 text-[13px] font-black uppercase tracking-wide';
+                        h.textContent = title;
+                        cards.appendChild(h);
+                    }
+                }
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-800/40 transition-colors";
                 tr.innerHTML = `
@@ -5626,9 +5674,7 @@
                     <div style="height:${CAP}px;display:flex;align-items:center;justify-content:center">
                     <div class="border-4 border-slate-900 rounded-3xl p-8 bg-gradient-to-b from-amber-50/50 to-orange-50/30 text-center space-y-6 relative overflow-hidden" style="width:100%">
                         <div class="max-w-md mx-auto space-y-3">
-                            <div class="w-16 h-16 rounded-2xl bg-orange-600 text-white mx-auto flex items-center justify-center text-3xl shadow-xl shadow-orange-600/30">
-                                <i class="fa-solid fa-qrcode"></i>
-                            </div>
+                            <img src="${brand ? brand.src : ''}" alt="" class="h-24 w-auto mx-auto">
                             <p class="text-xs font-extrabold text-slate-500 uppercase tracking-widest print-table-brand-label">${restName}</p>
                             <h2 class="text-3xl font-black text-slate-900 tracking-tight">QR DE MESA Y CONSULTA DE CUENTA</h2>
                             <p class="text-sm font-semibold text-orange-600 uppercase tracking-wider">${escapeHtmlText(table.name.toUpperCase())} (${escapeHtmlText(table.code)})</p>
