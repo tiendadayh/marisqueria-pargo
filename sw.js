@@ -4,8 +4,9 @@
    - Las librerías externas (Tailwind, Font Awesome, Firebase, QR, PDF, fuentes) también se guardan,
      porque sin ellas la página abre sin estilos o sin funciones.
    - Los datos (Firestore) NO se guardan aquí: la propia app los guarda en el dispositivo. */
-const VERSION = 'gastropos-v4';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './apple-touch-icon.png'];
+const VERSION = 'gastropos-v5';
+const SHELL = ['./', './index.html', './app.js', './llevar.js', './estilos.css', './logo.jpg', './config.js',
+  './manifest.webmanifest', './icon-192.png', './apple-touch-icon.png'];
 const LIBS = [
   'https://cdn.tailwindcss.com',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
@@ -66,8 +67,27 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Librerías externas y archivos propios: lo guardado primero, y se actualiza en segundo plano
-  if (isLib(url) || url.origin === location.origin) {
+  // Archivos propios (app.js, llevar.js, estilos.css, config.js, logo...): primero internet, igual que la página,
+  // para que index.html y app.js siempre sean de la misma versión. Sin internet, se usa lo guardado.
+  if (url.origin === location.origin) {
+    e.respondWith((async () => {
+      const c = await caches.open(VERSION);
+      const saved = await c.match(req, { ignoreSearch: true });
+      try {
+        const net = saved
+          ? await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error('lento')), 4500))])
+          : await fetch(req);
+        if (net && net.ok) c.put(req, net.clone()).catch(() => {});
+        return net;
+      } catch (err) {
+        return saved || new Response('', { status: 504 });
+      }
+    })());
+    return;
+  }
+
+  // Librerías externas: lo guardado primero, y se actualiza en segundo plano
+  if (isLib(url)) {
     e.respondWith((async () => {
       const c = await caches.open(VERSION);
       const hit = await c.match(req, { ignoreSearch: url.origin === location.origin });
