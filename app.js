@@ -5922,7 +5922,146 @@
                 <div class="mt-4"><small style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8">Ventas por hora</small><div class="xd-bars">${bars}</div></div>
             </div>`;
         }
+        // Lista de quién vendió más en el periodo elegido (cada mesera o mesero y los pedidos web)
+        function sellerName(s) { return saleIsWeb(s) ? 'Pedidos web' : (s.waiter || 'Sin mesera'); }
+        function sumSales(list) { return list.reduce((a, x) => a + (Number(x.total) || 0), 0); }
+        function renderTopSellers() {
+            const box = document.getElementById('top-sellers'); if (!box) return;
+            const sales = corteBase(), by = {};
+            sales.forEach(x => { (by[sellerName(x)] = by[sellerName(x)] || []).push(x); });
+            const names = Object.keys(by).sort((a, b) => sumSales(by[b]) - sumSales(by[a]));
+            box.innerHTML = names.map((n, i) => `<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/60 px-3 py-2.5"><span class="font-bold text-white truncate">${i === 0 ? '🥇' : (i + 1) + '.'} ${escapeHtmlText(n)}</span><span class="shrink-0 text-slate-400">${by[n].length} ${by[n].length === 1 ? 'cuenta' : 'cuentas'} · <b class="text-emerald-400 text-sm">$${sumSales(by[n]).toFixed(2)}</b></span></div>`).join('') || '<p class="text-slate-500">Aún no hay ventas en este periodo.</p>';
+        }
+        // ---- Excel por día con diseño (.xlsx armado aquí mismo, funciona sin librerías ni internet) ----
+        function xlsxZip(files) {
+            const enc = new TextEncoder(), parts = [], central = [];
+            const crc = d => { let c = -1; for (let i = 0; i < d.length; i++) { c ^= d[i]; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return (c ^ -1) >>> 0; };
+            const u = (n, size) => { const b = []; for (let i = 0; i < size; i++) b.push((n >>> (8 * i)) & 255); return b; };
+            let offset = 0;
+            files.forEach(([name, content]) => {
+                const nm = enc.encode(name), data = typeof content === 'string' ? enc.encode(content) : content;
+                const info = [].concat(u(20, 2), u(0x800, 2), u(0, 2), u(0, 2), u(33, 2), u(crc(data), 4), u(data.length, 4), u(data.length, 4), u(nm.length, 2), u(0, 2));
+                parts.push(new Uint8Array([].concat(u(0x04034b50, 4), info)), nm, data);
+                central.push(new Uint8Array([].concat(u(0x02014b50, 4), u(20, 2), info, u(0, 2), u(0, 2), u(0, 2), u(0, 4), u(offset, 4))), nm);
+                offset += 30 + nm.length + data.length;
+            });
+            const size = central.reduce((a, x) => a + x.length, 0);
+            const end = new Uint8Array([].concat(u(0x06054b50, 4), u(0, 4), u(files.length, 2), u(files.length, 2), u(size, 4), u(offset, 4), u(0, 2)));
+            return new Blob(parts.concat(central, [end]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+        // Convierte el logo del encabezado en PNG; si no se puede, el Excel sale sin logo
+        function xlsxLogo() {
+            try {
+                const img = document.getElementById('brand-logo');
+                if (!img || !img.complete || !img.naturalWidth) return null;
+                const h = 180, w = Math.round(img.naturalWidth * h / img.naturalHeight);
+                const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+                cv.getContext('2d').drawImage(img, 0, 0, w, h);
+                const bin = atob(cv.toDataURL('image/png').split(',')[1]);
+                return { data: Uint8Array.from(bin, c => c.charCodeAt(0)), ratio: w / h };
+            } catch (e) { return null; }
+        }
+        function exportDailyExcel() {
+            if (!salesHistory.length) { showToast('No hay ventas registradas para exportar', 'warning'); return; }
+            const byDay = {};
+            salesHistory.forEach(x => { const d = saleDayKey(x); (byDay[d] = byDay[d] || []).push(x); });
+            const days = Object.keys(byDay).sort();
+            const waiters = Array.from(new Set(salesHistory.filter(x => !saleIsWeb(x)).map(sellerName))).sort();
+            const bestOf = list => Array.from(new Set(list.map(sellerName)))
+                .sort((a, b) => sumSales(list.filter(x => sellerName(x) === b)) - sumSales(list.filter(x => sellerName(x) === a)))[0] || '';
+            const cents = n => Math.round(n * 100) / 100;
+            const valuesOf = list => {
+                const trf = sumSales(list.filter(x => x.method === 'Transferencia'));
+                return [cents(sumSales(list)), list.length, cents(sumSales(list) - trf), cents(trf)]
+                    .concat(waiters.map(w => cents(sumSales(list.filter(x => !saleIsWeb(x) && sellerName(x) === w)))), [cents(sumSales(list.filter(saleIsWeb)))]);
+            };
+            const head = ['Día', 'TOTAL DEL DÍA', 'Cuentas', 'Efectivo', 'Transferencia'].concat(waiters, ['Pedidos web', 'Quién vendió más']);
+            const cols = head.length;
+            const colName = i => (i >= 26 ? colName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + i % 26);
+            const last = colName(cols - 1);
+            const xml = t => String(t == null ? '' : t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const text = (ref, v, st) => `<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`;
+            const num = (ref, v, st, f) => `<c r="${ref}" s="${st}">${f ? `<f>${f}</f>` : ''}<v>${v}</v></c>`;
+            const line = (n, height, cells) => `<row r="${n}" ht="${height}" customHeight="1">${cells}</row>`;
+            const band = (n, height, value, st) => line(n, height, head.map((_, i) => text(colName(i) + n, i === 0 ? value : '', st)).join(''));
+            const fecha = (d, opts) => new Date(d + 'T12:00:00').toLocaleDateString('es-MX', opts);
+            const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+            const largo = { day: 'numeric', month: 'long', year: 'numeric' };
+            const business = String(storeConfig.businessName || 'Marisquería Pargo');
+
+            const rows = [
+                band(1, 34, business.toUpperCase(), 1),
+                band(2, 22, 'Ventas por día', 2),
+                band(3, 20, days.length === 1 ? fecha(days[0], largo) : 'Del ' + fecha(days[0], largo) + ' al ' + fecha(days[days.length - 1], largo), 3),
+                line(5, 32, head.map((h, i) => text(colName(i) + 5, h, 4)).join(''))
+            ];
+            // Una fila por día; la columna "Cuentas" (índice 2) va sin signo de pesos
+            days.forEach((d, k) => {
+                const n = 6 + k, alt = k % 2 ? 4 : 0, vals = valuesOf(byDay[d]);
+                rows.push(line(n, 24, text('A' + n, cap(fecha(d, { weekday: 'long', day: 'numeric', month: 'short' })), 5 + alt)
+                    + vals.map((v, i) => num(colName(i + 1) + n, v, i === 0 ? 8 : i === 1 ? 7 + alt : 6 + alt)).join('')
+                    + text(last + n, bestOf(byDay[d]), 5 + alt)));
+            });
+            const end = 5 + days.length, tot = end + 1, totals = valuesOf(salesHistory);
+            rows.push(line(tot, 30, text('A' + tot, 'TOTAL GENERAL', 13)
+                + totals.map((v, i) => num(colName(i + 1) + tot, v, i === 1 ? 15 : 14, `SUM(${colName(i + 1)}6:${colName(i + 1)}${end})`)).join('')
+                + text(last + tot, bestOf(salesHistory), 13)));
+
+            const logo = xlsxLogo();
+            const widths = head.map((h, i) => i === 0 ? 28 : i === 1 ? 20 : i === 2 ? 11 : i === cols - 1 ? 24 : Math.max(16, Math.min(30, h.length + 4)));
+            const NS = 'http://schemas.openxmlformats.org/';
+            const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+            const sheet = `${doc}<worksheet xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`
+                + '<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+                + `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
+                + `<sheetData>${rows.join('')}</sheetData><mergeCells count="3"><mergeCell ref="A1:${last}1"/><mergeCell ref="A2:${last}2"/><mergeCell ref="A3:${last}3"/></mergeCells>`
+                + '<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="1" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+                + (logo ? '<drawing r:id="rId1"/>' : '') + '</worksheet>';
+
+            const fill = c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`;
+            const font = (size, color, bold) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="FF${color}"/><name val="Calibri"/><family val="2"/></font>`;
+            const xf = (f, fl, border, fmt, align) => `<xf numFmtId="${fmt}" fontId="${f}" fillId="${fl}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${align}" vertical="center" wrapText="${border ? 1 : 0}"${border && align !== 'center' ? ' indent="1"' : ''}/></xf>`;
+            const side = s => `<${s} style="thin"><color rgb="FFCBD5E1"/></${s}>`;
+            const styles = `${doc}<styleSheet xmlns="${NS}spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/></numFmts>`
+                + `<fonts count="8">${font(11, '0F172A')}${font(20, 'FFFFFF', 1)}${font(13, 'FDBA74', 1)}${font(10, 'CBD5E1')}${font(11, 'FFFFFF', 1)}${font(11, '0F172A')}${font(12, '166534', 1)}${font(13, 'FFFFFF', 1)}</fonts>`
+                + `<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill('0B2545')}${fill('EA580C')}${fill('FFFFFF')}${fill('EFF6FF')}${fill('DCFCE7')}</fills>`
+                + `<borders count="2"><border/><border>${side('left')}${side('right')}${side('top')}${side('bottom')}</border></borders>`
+                + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="16">'
+                + xf(0, 0, 0, 0, 'left') + xf(1, 2, 0, 0, 'center') + xf(2, 2, 0, 0, 'center') + xf(3, 2, 0, 0, 'center') + xf(4, 3, 1, 0, 'center') // 0-4
+                + xf(5, 4, 1, 0, 'left') + xf(5, 4, 1, 164, 'right') + xf(5, 4, 1, 0, 'center') + xf(6, 6, 1, 164, 'right')                             // 5-8
+                + xf(5, 5, 1, 0, 'left') + xf(5, 5, 1, 164, 'right') + xf(5, 5, 1, 0, 'center') + xf(6, 6, 1, 164, 'right')                             // 9-12
+                + xf(7, 3, 1, 0, 'left') + xf(7, 3, 1, 164, 'right') + xf(7, 3, 1, 0, 'center')                                                          // 13-15
+                + '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+            const rel = (id, type, target) => `<Relationship Id="${id}" Type="${NS}officeDocument/2006/relationships/${type}" Target="${target}"/>`;
+            const rels = body => `${doc}<Relationships xmlns="${NS}package/2006/relationships">${body}</Relationships>`;
+            const ct = (part, type) => `<Override PartName="/xl/${part}" ContentType="application/vnd.openxmlformats-officedocument.${type}+xml"/>`;
+            const files = [
+                ['[Content_Types].xml', `${doc}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>`
+                    + ct('workbook.xml', 'spreadsheetml.sheet.main') + ct('worksheets/sheet1.xml', 'spreadsheetml.worksheet') + ct('styles.xml', 'spreadsheetml.styles') + (logo ? ct('drawings/drawing1.xml', 'drawing') : '') + '</Types>'],
+                ['_rels/.rels', rels(rel('rId1', 'officeDocument', 'xl/workbook.xml'))],
+                ['xl/workbook.xml', `${doc}<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheets><sheet name="Ventas por día" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>`],
+                ['xl/_rels/workbook.xml.rels', rels(rel('rId1', 'worksheet', 'worksheets/sheet1.xml') + rel('rId2', 'styles', 'styles.xml'))],
+                ['xl/worksheets/sheet1.xml', sheet],
+                ['xl/styles.xml', styles]
+            ];
+            if (logo) {
+                const height = 800000, width = Math.round(height * logo.ratio); // medidas en EMU
+                files.push(
+                    ['xl/worksheets/_rels/sheet1.xml.rels', rels(rel('rId1', 'drawing', '../drawings/drawing1.xml'))],
+                    ['xl/drawings/drawing1.xml', `${doc}<xdr:wsDr xmlns:xdr="${NS}drawingml/2006/spreadsheetDrawing" xmlns:a="${NS}drawingml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>76200</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>63500</xdr:rowOff></xdr:from><xdr:ext cx="${width}" cy="${height}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`],
+                    ['xl/drawings/_rels/drawing1.xml.rels', rels(rel('rId1', 'image', '../media/logo.png'))],
+                    ['xl/media/logo.png', logo.data]);
+            }
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(xlsxZip(files));
+            a.download = 'Ventas por dia - ' + business.replace(/[\\/:*?"<>|]+/g, ' ').trim() + ' - ' + localDayKey() + '.xlsx';
+            document.body.appendChild(a); a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        }
+
         function renderAdminReports() {
+            setTimeout(() => { try { renderTopSellers(); } catch (e) { console.warn('top-sellers', e); } }, 0);
             setTimeout(() => { try { renderExecDash(); } catch (e) { console.warn('exec-dash', e); } }, 0);
             try { updateCloudSizeBadge(); } catch (e) {}
             { const _cd = document.getElementById('corte-date'); if (_cd && !_cd.value) _cd.value = localDayKey(); }

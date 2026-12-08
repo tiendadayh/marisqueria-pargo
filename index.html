@@ -695,18 +695,17 @@ html.llevar #theme-toggle{display:none}
                 <div id="admin-sub-reports" class="hidden space-y-5">
 
                     <!-- Encabezado y herramientas -->
-                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                        <div>
+                    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                        <div class="min-w-0">
                             <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i class="fa-solid fa-cash-register text-emerald-400"></i> Corte de Caja</h2>
                             <p class="text-xs text-slate-400">Todo lo cobrado, separado por origen: <b class="text-orange-300">ventas de meseros</b> (en mesa) y <b class="text-sky-300">ventas web</b> (pedidos para llevar).</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex flex-wrap xl:flex-nowrap xl:shrink-0 items-center gap-2">
                             <input type="date" id="corte-date" onchange="onCorteDateInput()" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-sky-500">
-                            <button id="day-close-btn" onclick="closeDayPdf(this)" class="caja-tool bg-orange-600 hover:bg-orange-500 text-white shadow-lg shadow-orange-600/20"><i class="fa-solid fa-file-pdf"></i> Cierre del día</button>
                             <button onclick="downloadCorteDia(this)" class="caja-tool bg-sky-600 hover:bg-sky-500 text-white shadow-lg shadow-sky-600/20"><i class="fa-solid fa-file-pdf"></i> Corte del día (PDF)</button>
+                            <button type="button" onclick="exportDailyExcel()" class="caja-tool bg-teal-600 hover:bg-teal-500 text-white"><i class="fa-solid fa-file-excel"></i> Excel por día</button>
                             <button onclick="sendCorteWhatsApp(this)" class="caja-tool bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20"><i class="fa-brands fa-whatsapp"></i> Enviar al dueño</button>
                             <input type="tel" id="owner-phone-input" inputmode="tel" placeholder="WhatsApp del dueño" onchange="saveOwnerPhone(this)" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white w-40 focus:outline-none focus:border-emerald-500">
-                            <p id="day-close-note" class="text-[11px] text-slate-500 w-full"></p>
                        </div>
                     </div>
 
@@ -723,7 +722,7 @@ html.llevar #theme-toggle{display:none}
                         <input type="date" id="corte-to" onchange="onCorteRangeInput()" class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-sky-500">
                     </div>
 
-                    <div id="exec-dash"></div>
+                    <div id="exec-dash" style="display:none !important"></div>
 
                     <!-- 1. Resumen general -->
                     <div class="caja-sec"><span class="caja-num">1</span><div><h3>Resumen general</h3><p>Total de dinero cobrado sumando meseros y web.</p></div></div>
@@ -733,7 +732,7 @@ html.llevar #theme-toggle{display:none}
                             <h3 class="text-4xl xl:text-5xl font-black text-emerald-400 mt-1 leading-tight break-words" id="report-daily-total">$0.00</h3>
                             <p class="text-[11px] text-slate-400 mt-1">Meseros + Web · todas las cuentas cobradas</p>
                         </div>
-                        <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div class="caja-kpi" style="--k:#f8fafc">
                                 <div class="flex items-center gap-3"><div class="caja-ico"><i class="fa-solid fa-receipt"></i></div><p class="caja-lbl">Cuentas cerradas</p></div>
                                 <h3 class="text-3xl font-black text-white mt-2.5 leading-none" id="report-closed-count">0</h3>
@@ -744,13 +743,16 @@ html.llevar #theme-toggle{display:none}
                                 <h3 class="text-3xl font-black text-sky-300 mt-2.5 leading-none" id="report-avg-ticket">$0.00</h3>
                                 <p class="text-[10px] text-slate-500 mt-1.5">Venta total ÷ cuentas</p>
                             </div>
-                            <div class="caja-kpi" style="--k:#fb923c">
+                            <div class="caja-kpi" style="--k:#fb923c;display:none">
                                 <div class="flex items-center gap-3"><div class="caja-ico"><i class="fa-solid fa-trophy"></i></div><p class="caja-lbl">Mesera con mayor venta</p></div>
                                 <h3 class="text-xl font-black text-orange-400 mt-2.5 leading-tight truncate" id="report-top-waitress">Ninguna</h3>
                                 <p class="text-[10px] text-slate-500 mt-1.5">Solo cuenta ventas en mesa</p>
                             </div>
                         </div>
                     </div>
+
+                    <!-- Quién vendió más -->
+                    <div class="caja-card p-4"><h4 class="font-extrabold text-white text-sm mb-3"><i class="fa-solid fa-trophy text-amber-400 mr-1.5"></i>Quién vendió más</h4><div id="top-sellers" class="space-y-2 text-xs"></div></div>
 
                     <!-- 2. Ventas por origen -->
                     <div class="caja-sec"><span class="caja-num">2</span><div><h3>Ventas por origen</h3><p>De dónde vino el dinero: lo que cobraron las meseras en mesa y lo que se vendió por la web (pedidos para llevar, cobrados al recoger).</p></div></div>
@@ -872,6 +874,7 @@ html.llevar #theme-toggle{display:none}
                         </div>
                     </div>
 
+                    <div style="display:none">
                     <!-- 4. Ventas de meseros -->
                     <div class="caja-sec"><span class="caja-num">4</span><div><h3>Ventas de meseros</h3><p>Cuánto vendió cada mesera o mesero en mesa. Los pedidos web no tienen mesera y no aparecen aquí.</p></div></div>
                     <div class="caja-card overflow-hidden">
@@ -897,6 +900,7 @@ html.llevar #theme-toggle{display:none}
                             </table>
                         </div>
                     </div>
+                    </div>
 
                     <!-- Platillos más vendidos + tiempo de mesa -->
                     <div class="caja-sec"><span class="caja-num"><i class="fa-solid fa-fire"></i></span><div><h3>Platillos más vendidos</h3><p>Los 10 productos con más piezas vendidas en el periodo elegido.</p></div></div>
@@ -905,7 +909,7 @@ html.llevar #theme-toggle{display:none}
                     <div class="caja-card p-4"><div id="table-time-box" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div></div>
 
                     <!-- 5. Historial -->
-                    <div class="caja-sec"><span class="caja-num">5</span><div><h3>Historial de ventas cerradas</h3><p>Cada fila es una cuenta cobrada. En <b class="text-slate-300">Mesa</b> ves el número de mesa, o <span class="caja-tag-web"><i class="fa-solid fa-globe"></i>WEB</span> si el pedido entró por la web. En <b class="text-slate-300">Mesera</b> ves quién atendió, o <span class="caja-tag-ped"><i class="fa-solid fa-bag-shopping"></i>PEDIDO</span> si no hubo mesera.</p></div></div>
+                    <div class="caja-sec"><span class="caja-num">4</span><div><h3>Historial de ventas cerradas</h3><p>Cada fila es una cuenta cobrada. En <b class="text-slate-300">Mesa</b> ves el número de mesa, o <span class="caja-tag-web"><i class="fa-solid fa-globe"></i>WEB</span> si el pedido entró por la web. En <b class="text-slate-300">Mesera</b> ves quién atendió, o <span class="caja-tag-ped"><i class="fa-solid fa-bag-shopping"></i>PEDIDO</span> si no hubo mesera.</p></div></div>
                     <div class="caja-card overflow-hidden">
                         <div class="p-4 border-b border-slate-800 bg-slate-950/50 space-y-3">
                             <div class="flex flex-wrap items-center gap-2">
@@ -914,7 +918,6 @@ html.llevar #theme-toggle{display:none}
                                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none"></i>
                                     <input type="search" id="sales-search" oninput="onSalesSearch(this.value)" placeholder="Buscar folio, mesa o mesera" autocomplete="off" class="w-full pl-8 pr-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
                                 </div>
-                                <button onclick="exportSalesCSV()" class="caja-tool bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border-teal-500/30"><i class="fa-solid fa-file-csv"></i> Exportar ventas (Excel)</button>
                             </div>
                             <details class="rounded-xl border border-slate-800 bg-slate-900/50">
                                 <summary class="cursor-pointer select-none px-3 py-2.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex flex-wrap items-center gap-2"><i class="fa-solid fa-screwdriver-wrench"></i> Herramientas avanzadas <span id="cloud-size-badge" class="px-2.5 py-1 rounded-full text-[11px] font-black border bg-slate-800 text-slate-300 border-slate-600 normal-case tracking-normal"></span></summary>
