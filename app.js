@@ -6302,7 +6302,8 @@
             wrap.style.cssText = 'position:fixed;left:-10000px;top:0;';
             wrap.innerHTML = corteDiaHtml(day);
             document.body.appendChild(wrap);
-            try { await generatePDFFile(wrap.firstElementChild, btn, `Corte_del_dia_${day}.pdf`); }
+            try { pargoDescargarPdf(pargoPdfDesdeHtml(wrap.firstElementChild), `Corte_del_dia_${day}.pdf`); }
+            catch (e) { showToast('No se pudo generar el PDF', 'error'); }
             finally { wrap.remove(); }
         }
         function saveOwnerPhone(inp) {
@@ -6333,7 +6334,7 @@
             const orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> PREPARANDO...';
             try {
                 const fileName = `Corte_del_dia_${day}.pdf`;
-                const blob = await html2pdf().set({ margin: [8, 8, 8, 8], filename: fileName, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, logging: false }, jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'] } }).from(wrap.firstElementChild).outputPdf('blob');
+                const blob = pargoPdfDesdeHtml(wrap.firstElementChild);
                 const file = new File([blob], fileName, { type: 'application/pdf' });
                 if (navigator.canShare && navigator.canShare({ files: [file] })) {
                     try { await navigator.share({ files: [file], title: 'Corte del día', text }); showToast('Corte compartido', 'success'); return; }
@@ -6414,7 +6415,7 @@
             const day = (corteRange === 'yesterday' || corteRange === 'day') ? corteDayPicked() : localDayKey();
             const sales = salesHistory.filter(x => saleDayKey(x) === day);
             if (!sales.length) { showToast('No hay ventas el ' + day + ' para cerrar', 'info'); return; }
-            if (typeof html2pdf === 'undefined') { showToast('No cargó el generador de PDF (revisa el internet).', 'error'); return; }
+            if (!window.jspdf) { showToast('No cargó el generador de PDF (revisa el internet).', 'error'); return; }
             const wrap = document.createElement('div');
             wrap.style.cssText = 'position:fixed;left:-10000px;top:0;';
             wrap.innerHTML = corteDiaHtml(day);
@@ -6422,7 +6423,7 @@
             const orig = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generando PDF...'; }
             const fileName = 'Cierre_del_dia_' + day + '.pdf';
             try {
-                const blob = await html2pdf().set({ margin: [8, 8, 8, 8], filename: fileName, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, logging: false }, jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'] } }).from(wrap.firstElementChild).outputPdf('blob');
+                const blob = pargoPdfDesdeHtml(wrap.firstElementChild);
                 if (!blob || !blob.size) throw new Error('PDF vacío');
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob); a.download = fileName;
@@ -6493,7 +6494,7 @@
             if (!isAdminUnlocked) { denyNeedsAdmin(); return; }
             const list = weeklyCloseCandidates();
             if (!list.length) { closeModal('modal-weekly-close'); return; }
-            if (typeof html2pdf === 'undefined') { showToast('No cargó el generador de PDF (revisa el internet).', 'error'); return; }
+            if (!window.jspdf) { showToast('No cargó el generador de PDF (revisa el internet).', 'error'); return; }
             const cutoff = weekStartISO();
             const days = list.map(s => dayKeyOfIso(s.closedAt)).filter(Boolean).sort();
             // 1) Primero se genera y descarga el PDF; si falla, NO se borra ninguna venta
@@ -6504,7 +6505,7 @@
             const orig = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generando PDF...'; }
             const fileName = 'Cierre_semanal_' + (days[0] || 'antes') + '_a_' + (days[days.length - 1] || 'hoy') + '.pdf';
             try {
-                const blob = await html2pdf().set({ margin: [8, 8, 8, 8], filename: fileName, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, logging: false }, jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'] } }).from(wrap.firstElementChild).outputPdf('blob');
+                const blob = pargoPdfDesdeHtml(wrap.firstElementChild);
                 if (!blob || !blob.size) throw new Error('PDF vacío');
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob); a.download = fileName;
@@ -6603,7 +6604,12 @@
             if (!isAdminUnlocked) { denyNeedsAdmin(); return; }
             if (String((document.getElementById('clear-sales-input') || {}).value || '').trim().toUpperCase() !== 'BORRAR') return;
             // Primero el PDF de todas las ventas; si falla, NO se borra nada
-            if (salesHistory.length) {
+            if (!salesHistory.length) {
+                closeModal('modal-clear-sales');
+                showToast('No hay ventas para borrar, por eso no se descarga ningún PDF', 'info');
+                return;
+            }
+            {
                 const btn = document.getElementById('clear-sales-btn');
                 const ok = await downloadSalesPdf(salesHistory, 'Todas las ventas', 'Todas_las_ventas_' + localDayKey() + '.pdf', btn);
                 if (!ok) return;
@@ -6613,14 +6619,14 @@
         }
         // Genera y descarga un PDF de resumen de ventas. Devuelve true si se descargó.
         async function downloadSalesPdf(list, title, fileName, btn) {
-            if (typeof html2pdf === 'undefined') { showToast('No cargó el generador de PDF (revisa el internet). No se borró nada.', 'error'); return false; }
+            if (!window.jspdf) { showToast('No cargó el generador de PDF (revisa el internet). No se borró nada.', 'error'); return false; }
             const wrap = document.createElement('div');
             wrap.style.cssText = 'position:fixed;left:-10000px;top:0;';
             wrap.innerHTML = weeklyCloseHtml(list, title);
             document.body.appendChild(wrap);
             const orig = btn ? btn.innerHTML : ''; if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generando PDF...'; }
             try {
-                const blob = await html2pdf().set({ margin: [8, 8, 8, 8], filename: fileName, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, logging: false }, jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'] } }).from(wrap.firstElementChild).outputPdf('blob');
+                const blob = pargoPdfDesdeHtml(wrap.firstElementChild);
                 if (!blob || !blob.size) throw new Error('PDF vacío');
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob); a.download = fileName;
@@ -7700,3 +7706,224 @@
                 setTimeout(() => toast.remove(), 300);
             }, 3500);
         }
+
+// ===== Calificación con estrellas al pagar =====
+(function () {
+    const MAX_POR_MESA = 15;
+    const TEXTO = ['', 'Muy mal', 'Mal', 'Regular', 'Bien', '¡Excelente!'];
+    const CARA = ['', '😠', '🙁', '😐', '🙂', '🤩'];
+    const clave = sid => 'pargo_calif_' + sid;
+    const leer = sid => { try { return JSON.parse(localStorage.getItem(clave(sid)) || 'null'); } catch (e) { return null; } };
+    const guardar = (sid, v) => { try { localStorage.setItem(clave(sid), JSON.stringify(v)); } catch (e) {} };
+    let elegida = 0;
+
+    // Une las calificaciones de dos copias de la misma mesa para que un dispositivo no borre las de otro
+    const unir = (a, b) => {
+        const m = new Map();
+        [].concat(a || [], b || []).forEach(r => { if (r && r.id) m.set(r.id, r); });
+        return Array.from(m.values()).sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-MAX_POR_MESA);
+    };
+    const graftBase = graftItemFlags;
+    graftItemFlags = function (win, lose) {
+        if (win && lose && (win.ratings || lose.ratings)) win.ratings = unir(win.ratings, lose.ratings);
+        return graftBase.apply(this, arguments);
+    };
+
+    // ---- Cliente: estrellas en la pantalla de "Gracias por tu visita" ----
+    function cajaCliente(sid) {
+        const hecha = leer(sid);
+        if (hecha) return `<p class="text-3xl">${CARA[hecha] || '🙏'}</p><p class="text-sm font-black text-white">¡Gracias por tu opinión!</p>`;
+        const estrellas = [1, 2, 3, 4, 5].map(n => `<button type="button" onclick="pargoElegirEstrella(${n})" data-n="${n}" aria-label="${n} de 5 estrellas" style="font-size:36px;line-height:1;padding:4px;color:#475569">★</button>`).join('');
+        return `<p class="text-sm font-black text-white">¿Cómo estuvo todo?</p>
+            <div class="flex justify-center gap-1">${estrellas}</div>
+            <p id="calif-texto" class="text-xs text-amber-300 font-bold" style="min-height:1rem"></p>
+            <textarea id="calif-comentario" rows="2" maxlength="200" placeholder="¿Algo que quieras contarnos? (opcional)" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white text-xs"></textarea>
+            <button type="button" id="calif-enviar" onclick="pargoEnviarCalificacion('${escAttr(sid)}')" class="w-full py-3 bg-amber-500 text-slate-950 font-black text-xs rounded-xl">Enviar opinión</button>`;
+    }
+    const farewellBase = customerFarewellHtml;
+    customerFarewellHtml = function (table) {
+        const html = farewellBase.apply(this, arguments);
+        const venta = customerLastSale(table);
+        if (!venta || !venta.sid) return html;
+        elegida = 0;
+        return html + `<div id="calif-box" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 mt-3 space-y-2 text-center">${cajaCliente(venta.sid)}</div>`;
+    };
+    window.pargoElegirEstrella = function (n) {
+        elegida = n;
+        document.querySelectorAll('#calif-box [data-n]').forEach(b => { b.style.color = Number(b.dataset.n) <= n ? '#fbbf24' : '#475569'; });
+        const t = document.getElementById('calif-texto'); if (t) t.textContent = TEXTO[n];
+    };
+    window.pargoEnviarCalificacion = async function (sid) {
+        if (!elegida) { showToast('Toca las estrellas para calificar', 'warning'); return; }
+        const table = getCustomerTable(); if (!table) return;
+        const venta = customerLastSale(table) || {};
+        const boton = document.getElementById('calif-enviar'); if (boton) boton.disabled = true;
+        const nueva = {
+            id: sid + '-' + Math.random().toString(36).slice(2, 7), sid, stars: elegida,
+            note: ((document.getElementById('calif-comentario') || {}).value || '').trim().slice(0, 200),
+            waiter: venta.waiter || '', table: venta.tableName || table.name, at: new Date().toISOString()
+        };
+        const ratings = unir(table.ratings, [nueva]);
+        let ok = true;
+        if (customerLockedMesaCode) ok = await updateTableRemote(table.id, { ratings });
+        else { table.ratings = ratings; saveData(); }
+        if (!ok) { if (boton) boton.disabled = false; return; }
+        guardar(sid, nueva.stars);
+        const caja = document.getElementById('calif-box'); if (caja) caja.innerHTML = cajaCliente(sid);
+    };
+
+    // ---- Admin: resumen en Corte de Caja ----
+    const todas = () => {
+        const qr = (Array.isArray(tables) ? tables : []).flatMap(t => t.ratings || []);
+        const yaQr = new Set(qr.map(r => r.sid));
+        const caja = (Array.isArray(salesHistory) ? salesHistory : []).filter(v => v && v.rating && !(v.sid && yaQr.has(v.sid))).map(v => v.rating);
+        return qr.concat(caja).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    };
+    const estrellasTxt = n => { const k = Math.max(1, Math.min(5, Math.round(Number(n)) || 1)); return '★'.repeat(k) + '☆'.repeat(5 - k); };
+    function pintarResumen() {
+        const ancla = document.getElementById('top-sellers');
+        if (!ancla || customerLockedMesaCode) return;
+        let box = document.getElementById('ratings-box');
+        if (!box) {
+            box = document.createElement('div'); box.id = 'ratings-box'; box.className = 'caja-card p-4';
+            ancla.closest('.caja-card').insertAdjacentElement('afterend', box);
+        }
+        const l = todas();
+        const prom = l.length ? l.reduce((a, r) => a + (Number(r.stars) || 0), 0) / l.length : 0;
+        box.innerHTML = '<h4 class="font-extrabold text-white text-sm mb-3">⭐ Opiniones de clientes</h4>' + (!l.length
+            ? '<p class="text-xs text-slate-400">Todavía no hay opiniones. Aparecerán cuando un cliente califique al pagar.</p>'
+            : `<p class="text-2xl font-black text-amber-400">${prom.toFixed(1)} <span class="text-xs text-slate-400">de 5 · ${l.length} ${l.length === 1 ? 'opinión' : 'opiniones'}</span></p>
+               <div class="mt-3 space-y-2" style="max-height:260px;overflow-y:auto">${l.slice(0, 30).map(r => `<div class="bg-slate-950 border ${r.stars <= 2 ? 'border-rose-500/50' : 'border-slate-800'} rounded-xl p-2.5 text-xs">
+                   <p><span class="text-amber-400">${estrellasTxt(r.stars)}</span> <span class="text-slate-400">${escapeHtmlText(r.table || '')} · ${escapeHtmlText(r.waiter || '')} · ${new Date(r.at).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></p>
+                   ${r.note ? `<p class="text-slate-200 mt-1">${escapeHtmlText(r.note)}</p>` : ''}</div>`).join('')}</div>`);
+    }
+
+    // ---- Todas las ventas: al cobrar (mesa o para llevar) se le pasa el equipo al cliente ----
+    const preguntadas = new Set();
+    function pedirOpinion(id) {
+        const venta = salesHistory.find(v => v && v.id === id);
+        if (!venta || venta.rating || venta.partial || document.getElementById('calif-caja')) return;
+        const capa = document.createElement('div');
+        capa.id = 'calif-caja';
+        capa.style.cssText = 'position:fixed;inset:0;z-index:100010;background:rgba(2,8,20,.9);display:flex;align-items:center;justify-content:center;padding:16px';
+        capa.innerHTML = `<div style="width:100%;max-width:360px;background:#0f172a;border:1px solid #334155;border-radius:22px;padding:24px;text-align:center;color:#fff">
+            <p style="font-size:20px;font-weight:900;margin:0 0 4px">¿Cómo estuvo todo?</p>
+            <p style="font-size:13px;color:#94a3b8;margin:0 0 14px">Toca la carita que mejor describa tu visita.</p>
+            <div style="display:flex;justify-content:space-between">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-n="${n}" aria-label="${TEXTO[n]}" style="font-size:38px;padding:4px">${CARA[n]}</button>`).join('')}</div>
+            <button type="button" data-omitir style="margin-top:18px;font-size:13px;color:#94a3b8;padding:8px 16px">Omitir</button></div>`;
+        capa.addEventListener('click', e => {
+            const b = e.target.closest('button'); if (!b) return;
+            if (b.dataset.n) {
+                const v = salesHistory.find(x => x && x.id === id);
+                if (v) {
+                    v.rating = { id: 'v-' + id, sid: v.sid || String(id), stars: Number(b.dataset.n), note: '', waiter: v.waiter || '', table: v.tableName || '', at: new Date().toISOString() };
+                    saveData(); scheduleSalesSync(); pintarResumen(); avisarMalas();
+                    showToast('¡Gracias por tu opinión!', 'success');
+                }
+            }
+            capa.remove();
+        });
+        document.body.appendChild(capa);
+    }
+    // markSalePending se llama cada vez que este equipo registra una venta
+    const pendienteBase = markSalePending;
+    markSalePending = function (id) {
+        const x = pendienteBase.apply(this, arguments);
+        const venta = salesHistory.find(v => v && v.id === id);
+        if (venta && !customerLockedMesaCode && !preguntadas.has(id) && Date.now() - new Date(venta.closedAt).getTime() < 15000) {
+            preguntadas.add(id);
+            setTimeout(() => pedirOpinion(id), 900);
+        }
+        return x;
+    };
+
+    // Aviso inmediato en los equipos del personal cuando llega una mala calificación
+    const avisadas = new Set();
+    function avisarMalas() {
+        if (customerLockedMesaCode || window.__LLEVAR) return;
+        todas().forEach(r => {
+            if (r.stars > 2 || avisadas.has(r.id) || Date.now() - new Date(r.at).getTime() > 5 * 60 * 1000) return;
+            avisadas.add(r.id);
+            showToast(`⚠️ ${escapeHtmlText(r.table || 'Una mesa')} calificó con ${Number(r.stars) || 1} de 5`, 'warning');
+        });
+    }
+
+    const reportsBase = renderAdminReports;
+    renderAdminReports = function () { const x = reportsBase.apply(this, arguments); pintarResumen(); return x; };
+    const refreshBase = refreshAllTableViews;
+    refreshAllTableViews = function () { const x = refreshBase.apply(this, arguments); pintarResumen(); avisarMalas(); return x; };
+})();
+
+// ===== Reportes PDF dibujados como texto (la "foto" de la pantalla salía en blanco) =====
+function pargoDescargarPdf(blob, nombre) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nombre;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+function pargoPdfDesdeHtml(raiz) {
+    const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'letter' });
+    const M = 12, W = 215.9 - M * 2, FIN = 279.4 - 14;
+    let y = 16;
+    const limpio = t => String(t || '').replace(/\u2212|\u2014|\u2013/g, '-').replace(/\u2192/g, 'a').replace(/[^\x20-\x7E\xA0-\xFF]/g, '').replace(/\s+/g, ' ').trim();
+    const letra = (tam, negrita) => { doc.setFont('helvetica', negrita ? 'bold' : 'normal'); doc.setFontSize(tam); doc.setTextColor(17, 17, 17); };
+    const salto = alto => { if (y + alto > FIN) { doc.addPage(); y = 16; } };
+    const parrafo = (texto, tam, negrita, centro) => {
+        letra(tam, negrita);
+        doc.splitTextToSize(limpio(texto), W).forEach(l => {
+            salto(tam * 0.5);
+            if (centro) doc.text(l, M + W / 2, y, { align: 'center' }); else doc.text(l, M, y);
+            y += tam * 0.5;
+        });
+    };
+    const tabla = filas => {
+        if (!filas.length) return;
+        const cols = Math.max(...filas.map(f => f.reduce((n, c) => n + c.span, 0)));
+        const peso = new Array(cols).fill(6);
+        filas.forEach(f => { let i = 0; f.forEach(c => { if (c.span === 1) peso[i] = Math.max(peso[i], Math.min(c.t.length, 34)); i += c.span; }); });
+        const suma = peso.reduce((a, b) => a + b, 0), anchos = peso.map(p => W * p / suma);
+        filas.forEach(f => {
+            let x = M, i = 0, alto = 1;
+            const celdas = f.map(c => {
+                const ancho = anchos.slice(i, i + c.span).reduce((a, b) => a + b, 0);
+                letra(8.5, c.negrita);
+                const lineas = doc.splitTextToSize(c.t, ancho - 2);
+                alto = Math.max(alto, lineas.length);
+                const celda = { lineas, x, ancho, c };
+                x += ancho; i += c.span;
+                return celda;
+            });
+            const h = alto * 3.8 + 1.8;
+            salto(h);
+            celdas.forEach(k => {
+                letra(8.5, k.c.negrita);
+                k.lineas.forEach((l, n) => {
+                    if (k.c.derecha) doc.text(l, k.x + k.ancho - 1, y + n * 3.8, { align: 'right' }); else doc.text(l, k.x + 1, y + n * 3.8);
+                });
+            });
+            doc.setDrawColor(225); doc.line(M, y + h - 4, M + W, y + h - 4);
+            y += h;
+        });
+    };
+    const hijos = el => Array.from(el.children);
+    hijos(raiz).forEach((el, n) => {
+        if (n === 0) {
+            hijos(el).forEach((d, i) => parrafo(d.textContent, [15, 11, 8.5][i] || 8.5, i < 2, true));
+        } else if (el.tagName === 'H3') {
+            salto(20); y += 4; letra(11, true); doc.setTextColor(194, 65, 12);
+            doc.text(limpio(el.textContent).toUpperCase(), M, y); y += 6;
+        } else if (el.tagName === 'TABLE') {
+            tabla(Array.from(el.querySelectorAll('tr')).map(tr => hijos(tr).map(td => ({
+                t: limpio(td.textContent), span: td.colSpan || 1,
+                negrita: td.tagName === 'TH' || /font-weight:\s*(700|800|900)/.test(td.getAttribute('style') || ''),
+                derecha: /text-align:\s*right/.test(td.getAttribute('style') || '')
+            }))));
+        } else if (el.children.length) {
+            // Recuadros de resumen: cada uno es "concepto: valor"
+            tabla(hijos(el).map(c => hijos(c).length >= 2
+                ? [{ t: limpio(c.children[0].textContent), span: 1 }, { t: limpio(c.children[1].textContent), span: 1, negrita: true, derecha: true }]
+                : [{ t: limpio(c.textContent), span: 2 }]));
+        } else parrafo(el.textContent, 8.5);
+    });
+    return doc.output('blob');
+}
