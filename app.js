@@ -7200,9 +7200,9 @@
             const stMap = { free: ['Disponible', 'text-slate-400', 'bg-slate-800'], paying: ['Pidió la cuenta', 'text-amber-300', 'bg-amber-500/20'] };
             const st = stMap[t.status] || ['En consumo', 'text-emerald-300', 'bg-emerald-500/15'];
             const rows = t.items.length === 0
-                ? `<div class="py-8 text-center text-slate-600"><i class="fa-solid fa-bowl-food text-2xl mb-1"></i><p class="text-[11px] font-semibold">Sin platillos aún</p></div>`
+                ? `<div class="cm-empty"><i class="fa-solid fa-bowl-food"></i><p>Sin platillos aún</p></div>`
                 : t.items.map(i => `
-                    <div class="flex items-center gap-2 bg-slate-900 rounded-xl border border-slate-800 p-1.5">
+                    <div class="cm-item flex items-center gap-2 p-1.5">
                         ${dishImgHtml(i, 'w-11 h-11 rounded-lg')}
                         <div class="min-w-0 flex-1">
                             <p class="text-[10px] font-bold text-white leading-tight">${dishBadge(dishNumByItem(i))}${escapeHtmlText(i.name)}</p>
@@ -7212,25 +7212,29 @@
                         <span class="text-[11px] font-black text-emerald-400 whitespace-nowrap">$${(i.price * i.qty).toFixed(0)}</span>
                     </div>`).join('');
             const kitchen = customerKitchenHtml(t);
+            const lg = escapeHtmlText(storeConfig.logo || window._defaultLogoSrc || 'logo.jpg');
             return `
-                <div class="cust-mini-phone bg-slate-900 border-[5px] border-slate-800 rounded-[26px] shadow-xl overflow-hidden flex flex-col w-full max-w-[250px] mx-auto" style="height:400px">
-                    <div class="bg-slate-950 px-3 py-1.5 flex items-center justify-between gap-1 text-[9px] text-slate-400 border-b border-slate-800 shrink-0">
-                        <span class="font-bold text-white truncate"><i class="fa-solid fa-fish text-orange-500 mr-1"></i>${escapeHtmlText(storeConfig.businessName || ('' + NEG.nombre + ''))}</span>
-                        <span class="px-2 py-0.5 rounded-full font-bold ${st[1]} ${st[2]}">${st[0]}</span>
-                    </div>
-                    <div class="cust-mini-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1.5 bg-slate-950 text-slate-100" data-tid="${t.id}" data-pane="cuenta">
-                        <div class="text-center space-y-0.5 pb-0.5">
-                            <span class="px-3 py-0.5 bg-orange-500/20 text-orange-400 rounded-full text-xs font-bold border border-orange-500/30">${escapeHtmlText(t.name)}</span>
-                            <h3 class="text-xs font-black text-white pt-0.5">Tu cuenta en vivo</h3>
-                            ${t.status === 'free' ? '<p class="text-[10px] text-orange-400 font-semibold">Mesa disponible</p>' : '<p class="text-[10px] text-orange-400 font-semibold flex items-center justify-center gap-1.5">' + staffAvatarHtml(t.waiter, 24) + 'Te atiende: ' + escapeHtmlText(t.waiter || '—') + '</p>'}
+                <div class="cust-mini-phone cm-phone flex flex-col w-full max-w-[250px] mx-auto overflow-hidden" style="height:400px">
+                    <div class="cm-bar shrink-0">
+                        <img src="${lg}" alt="">
+                        <div class="min-w-0 flex-1">
+                            <b class="truncate">${escapeHtmlText(storeConfig.businessName || ('' + NEG.nombre + ''))}</b>
+                            <span class="cm-st ${t.status}">${st[0]}</span>
                         </div>
-                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lo que has pedido</p>
+                        <span class="cm-mesa">${escapeHtmlText(t.name)}</span>
+                    </div>
+                    <div class="cust-mini-scroll cm-body flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 space-y-1.5" data-tid="${t.id}" data-pane="cuenta">
+                        <div class="text-center pb-1">
+                            <h3 class="cm-title">Tu cuenta en vivo</h3>
+                            ${t.status === 'free' ? '<p class="cm-sub">Mesa disponible</p>' : '<div class="cm-waiter">' + staffAvatarHtml(t.waiter, 26) + '<span>Te atiende<b>' + escapeHtmlText(t.waiter || '—') + '</b></span></div>'}
+                        </div>
+                        <p class="cm-h">Lo que has pedido</p>
                         ${rows}
                     </div>
-                    ${kitchen ? `<div class="px-2 pt-1.5 pb-1 bg-slate-950 border-t border-slate-800 shrink-0 cust-mini-kitchen">${kitchen}</div>` : ''}
-                    <div class="px-3 py-2 bg-slate-900 border-t border-slate-800 shrink-0 flex justify-between items-center">
-                        <span class="text-[10px] font-black text-white">TOTAL A PAGAR:</span>
-                        <span class="text-base font-black text-emerald-400">$${total.toFixed(2)}</span>
+                    ${kitchen ? `<div class="px-2 pt-1.5 pb-1 cm-body border-t shrink-0 cust-mini-kitchen" style="border-color:#1e4a78">${kitchen}</div>` : ''}
+                    <div class="cm-total shrink-0">
+                        <span>Total a pagar</span>
+                        <b>$${total.toFixed(2)}</b>
                     </div>
                 </div>`;
         }
@@ -7290,6 +7294,7 @@
             const footer = document.getElementById('customer-mobile-footer');
 
             { const _hm = document.getElementById('header-table-name'); if (_hm) _hm.textContent = table ? table.name : ''; }
+            { const _pm = document.getElementById('customer-phone-mesa'); if (_pm) _pm.textContent = table ? table.name : ''; }
             if (!table) {
                 container.innerHTML = `<div class="py-10 text-center text-slate-400 text-xs">Cargando tu mesa… si tarda, avisa a tu mesera.</div>`;
                 footer.innerHTML = '';
