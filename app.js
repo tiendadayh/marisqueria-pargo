@@ -1110,11 +1110,9 @@
             return claim === table.sid ? 'ok' : 'ended';
         }
         function customerPinGateHtml(table) {
-            const lg = escapeHtmlText(storeConfig.logo || window._defaultLogoSrc || 'logo.jpg');
             return `
                 <div class="cv-pin">
-                    <img class="cv-logo" src="${lg}" alt="">
-                    <span class="cv-mesa">${escapeHtmlText(table.name)}</span>
+                    <div class="cv-pin-ic"><i class="fa-solid fa-lock"></i></div>
                     <h3 class="cv-title">Bienvenido</h3>
                     <p class="cv-pin-help">Escribe el código de 4 números que te dio tu mesera para ver tu cuenta y pedir desde tu celular.</p>
                     <input id="customer-join-pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····" aria-label="Código de 4 números"
@@ -1213,12 +1211,29 @@
                 <a href="?vista=llevar" class="block text-center text-[11px] font-bold text-sky-300 py-3">🥡 ¿Prefieres pedir para llevar? Toca aquí</a>
                 </div>`;
         }
+        // Bienvenida animada cuando el cliente pone bien su código
+        function showCustomerWelcome(mesa) {
+            const old = document.getElementById('pargo-welcome'); if (old) old.remove();
+            const d = document.createElement('div'); d.id = 'pargo-welcome';
+            const logo = (document.getElementById('brand-logo') || {}).src || 'logo.jpg';
+            d.innerHTML = '<img alt="" src="' + logo + '"><div class="wl-check"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+            const h = document.createElement('h2'); h.textContent = '¡Bienvenido a ' + (mesa || 'tu mesa') + '!';
+            const p = document.createElement('p'); p.textContent = 'Abriendo tu cuenta en vivo';
+            d.appendChild(h); d.appendChild(p); document.body.appendChild(d);
+            setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 600); }, 1500);
+        }
         function joinCustomerTable() {
             const t = getCustomerTable();
             const v = ((document.getElementById('customer-join-pin') || document.getElementById('customer-join-pin2'))?.value || '').trim();
-            if (!t || !t.pin || v !== String(t.pin)) { playUiSound('deny'); showToast('Código incorrecto', 'error'); return; }
+            if (!t || !t.pin || v !== String(t.pin)) {
+                playUiSound('deny'); showToast('Código incorrecto', 'error');
+                const pe = document.getElementById('customer-join-pin');
+                if (pe) { pe.classList.remove('cv-shake'); void pe.offsetWidth; pe.classList.add('cv-shake'); pe.value = ''; pe.focus(); }
+                return;
+            }
             try { localStorage.setItem(customerClaimKey(t), t.sid); } catch (e) {}
-            renderCustomerView();
+            showCustomerWelcome(t.name);
+            setTimeout(renderCustomerView, 350);
         }
 
         // --- INICIALIZACIÓN ---
@@ -7274,6 +7289,7 @@
             const container = document.getElementById('customer-mobile-content');
             const footer = document.getElementById('customer-mobile-footer');
 
+            { const _hm = document.getElementById('header-table-name'); if (_hm) _hm.textContent = table ? table.name : ''; }
             if (!table) {
                 container.innerHTML = `<div class="py-10 text-center text-slate-400 text-xs">Cargando tu mesa… si tarda, avisa a tu mesera.</div>`;
                 footer.innerHTML = '';
@@ -7395,8 +7411,6 @@
             const phoneHadFocus = !!phoneEl && document.activeElement === phoneEl;
             container.innerHTML = `
                 <div class="cv-hero text-center py-1 space-y-1">
-                    <img class="cv-logo" src="${escapeHtmlText(storeConfig.logo || window._defaultLogoSrc || 'logo.jpg')}" alt="">
-                    <span class="cv-mesa px-3 py-1 bg-orange-500/20 text-orange-400 rounded-full text-xs font-bold border border-orange-500/30">${table.name}</span>
                     <h3 class="cv-title text-lg font-black text-white">Tu cuenta en vivo</h3>
                     ${table.status === 'free' ? '<p class="text-[10px] text-orange-400 font-semibold">Mesa disponible</p>' : `<div class="flex items-center justify-center gap-3 mx-auto mt-1 px-3.5 py-2 rounded-2xl bg-slate-900 border border-slate-800" style="max-width:280px">${staffAvatarHtml(table.waiter, 52)}<div class="text-left min-w-0"><p class="text-[10px] font-bold text-slate-400">Te atiende</p><p class="text-base font-black text-white truncate">${escapeHtmlText(table.waiter || '—')}</p></div></div>`}
                     <p class="text-[10px] font-bold ${cloudSyncStatus.state === 'ok' ? 'text-emerald-400' : (cloudSyncStatus.state === 'error' ? 'text-rose-400' : 'text-amber-300')}">${cloudSyncStatus.state === 'ok' ? '🟢 En vivo' : (cloudSyncStatus.state === 'error' ? '🔴 ' : '🟡 ') + cloudSyncStatus.msg}</p>

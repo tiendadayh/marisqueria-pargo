@@ -486,3 +486,18 @@ header.glass-panel { background: rgba(6,24,42,.94) !important; border-image: non
 }
 .cv-pin-btn:active { transform: scale(.98); }
 .cv-pin-foot { margin: 6px 0 0; font-size: 12px; color: #5f86a8; }
+
+/* ===== Cliente: mesa en el encabezado (un solo logo) ===== */
+.cv-head-mesa { display: none; }
+body.customer-locked .cv-head-mesa:not(:empty) {
+  display: inline-block; padding: 3px 12px; border-radius: 999px; background: var(--coral); color: #fff;
+  font-family: Archivo, Inter, sans-serif; font-weight: 800; font-size: 13px; line-height: 1.4;
+}
+body.customer-locked header.sticky > div:first-child { justify-content: center; }
+body.customer-locked #brand-logo { height: 52px !important; border: 2px solid var(--sol); }
+#customer-mobile-content .cv-hero { padding-top: 10px; }
+/* Pantalla del código */
+.cv-pin-ic { width: 64px; height: 64px; border-radius: 20px; display: flex; align-items: center; justify-content: center;
+  background: var(--medio); border: 2px solid var(--linea); color: var(--sol); font-size: 26px; animation: loginIn .5s cubic-bezier(.2,.8,.2,1) both; }
+.cv-shake { animation: cvShake .4s ease; border-color: #f43f5e !important; }
+@keyframes cvShake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
