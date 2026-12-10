@@ -636,6 +636,25 @@
             return n;
         }
         // --- ENTREGA AL CLIENTE (la marca la mesera, platillo por platillo) ---
+        function awaitingPickup(k) { return k.kind !== 'cancel' && !k.drinksOnly && foodItemsOf(k).length > 0 && !k.receivedAt; }
+        function confirmKitchenPickup(tableId, kid) {
+            const t = tables.find(x => x.id === tableId);
+            const k = t && (t.kitchen || []).find(x => x.id === kid);
+            if (!k || k.status !== 'ready' || k.receivedAt) return;
+            k.receivedAt = new Date().toISOString();
+            k.receivedBy = currentWaitressSession || t.waiter || '';
+            saveData();
+            refreshAllTableViews();
+            playUiSound('confirm');
+        }
+        function pickedUpHtml() {
+            const list = [];
+            tables.forEach(t => (t.kitchen || []).forEach(k => { if (k.receivedAt && Date.now() - new Date(k.receivedAt).getTime() < 10 * 60000) list.push({ t, k }); }));
+            if (!list.length) return '';
+            list.sort((a, b) => String(b.k.receivedAt).localeCompare(String(a.k.receivedAt)));
+            return `<div style="grid-column:1/-1" class="rounded-2xl border border-emerald-500/30 p-3 text-xs"><p class="font-black text-emerald-300 mb-1">🤝 Recibidos por meseras (últimos 10 min)</p>`
+                + list.slice(0, 5).map(({ t, k }) => `<p class="text-slate-300">${kitchenNumLabel(k.n)} · ${escapeHtmlText(t.name)} · ${escapeHtmlText(k.receivedBy || '')} · ${new Date(k.receivedAt).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</p>`).join('') + '</div>';
+        }
         function finishKitchenIfDelivered(k) {
             if ((k.items || []).length && k.items.every(i => i.delivered)) {
                 k.status = 'served';
@@ -647,6 +666,7 @@
             const t = tables.find(x => x.id === tableId);
             const k = t && (t.kitchen || []).find(x => x.id === kid);
             if (!k || !k.items[idx]) return;
+            if (!isDrinkItem(k.items[idx]) && awaitingPickup(k)) { showToast('Primero confirma que recibiste el pedido de cocina', 'warning'); return; }
             // Anti doble toque: un segundo toque casi inmediato en el mismo platillo se ignora (antes lo desmarcaba)
             const _gk = tableId + '|' + kid + '|' + idx, _now = Date.now();
             window.__delivGuard = window.__delivGuard || {};
@@ -663,6 +683,7 @@
             const t = tables.find(x => x.id === tableId);
             const k = t && (t.kitchen || []).find(x => x.id === kid);
             if (!k) return;
+            if (awaitingPickup(k)) { showToast('Primero confirma que recibiste el pedido de cocina', 'warning'); return; }
             (k.items || []).forEach(i => { i.delivered = true; i._ft = Date.now(); });
             finishKitchenIfDelivered(k);
             saveData();
@@ -746,7 +767,7 @@
                     ? btn('ready', '✅ ¡LISTO!', 'bg-emerald-600 hover:bg-emerald-500')
                     : `<button disabled class="flex-1 py-3 bg-slate-800 text-slate-500 font-black rounded-xl text-sm cursor-not-allowed">✅ LISTO · palomea todo (${dn}/${fl.length})</button>`;
             }
-            else actions = '<p class="flex-1 text-center text-xs font-bold text-emerald-300 py-2">✅ Listo · esperando a que la mesera lo entregue</p>';
+            else actions = '<p class="flex-1 text-center text-xs font-bold text-emerald-300 py-2">✅ Listo · esperando que la mesera confirme que lo recibió</p>';
             return `
                 <div class="rounded-2xl border-2 ${border} p-3 shadow-xl${tl ? ' k-sem k-sem-' + tl : ''}">
                     <div class="flex items-start justify-between gap-2 pb-2 border-b border-slate-800">
@@ -772,7 +793,7 @@
         function renderKitchenView() {
             const board = document.getElementById('kitchen-board');
             if (!board) return;
-            const all = allKitchenTickets().filter(x => kitchenNeedsTicket(x.k));
+            const all = allKitchenTickets().filter(x => kitchenNeedsTicket(x.k) && !x.k.receivedAt);
             const webCards = (key) => { try { return (typeof window.llvKitchenCards === 'function') ? window.llvKitchenCards(key) : []; } catch (e) { return []; } };
             const cols = [
                 { key: 'new', title: '🆕 Nuevos', hint: 'Por empezar' },
@@ -807,6 +828,7 @@
                         ${cards.length ? cards.map(c => c.html).join('') : '<div class="py-8 text-center text-xs text-slate-600 border border-dashed border-slate-800 rounded-2xl">Sin pedidos</div>'}
                     </div>`;
             }).join('');
+            board.insertAdjacentHTML('beforeend', pickedUpHtml());
             try { kitchenLateAlert(all); } catch (e) {}
         }
         // Aviso (una sola vez por pedido) cuando un pedido cruza los 20 minutos
@@ -890,13 +912,17 @@
             const fresh = [], ready = [], started = [], progressed = [];
             tables.forEach(t => (t.kitchen || []).forEach(k => {
                 const dc = foodItemsOf(k).filter(i => i.done).length;
-                nowMap[k.id] = { s: k.status, d: dc };
+                nowMap[k.id] = { s: k.status, d: dc, r: !!k.receivedAt };
                 if (!kitchenSeen) return;
                 const recent = (Date.now() - new Date(k.at).getTime()) < 120000;
                 if (!(k.id in kitchenSeen)) {
                     if (k.status === 'new' && recent) fresh.push({ t, k });
                 } else {
                     const prev = kitchenSeen[k.id] || {};
+                    if (k.receivedAt && !prev.r && currentRole === 'kitchen' && !customerLockedMesaCode) {
+                        showToast(`🤝 ${escapeHtmlText(k.receivedBy || 'La mesera')} recibió ${kitchenNumLabel(k.n)} · ${escapeHtmlText(t.name)}`, 'success');
+                        if (storeConfig.soundAlerts) alertChime();
+                    }
                     if (prev.s !== 'ready' && k.status === 'ready' && k.kind !== 'cancel') ready.push({ t, k });
                     else if (prev.s === 'new' && k.status === 'cooking' && k.kind !== 'cancel') started.push({ t, k });
                     else if (k.status === 'cooking' && dc > (prev.d || 0)) progressed.push({ t, k, dc });
@@ -931,22 +957,24 @@
             const lbl = { new: ['Enviado a cocina', 'text-amber-200 bg-amber-500/10 border-amber-500/30'], cooking: ['En preparación 🔥', 'text-orange-200 bg-orange-500/10 border-orange-500/30'], ready: ['¡LISTO PARA LLEVAR! 🍽️', 'text-emerald-100 bg-emerald-500/15 border-emerald-500/50'] };
             return `<div class="space-y-2">` + act.map(k => {
                 const l = lbl[k.status] || lbl.new;
-                const pend = (k.items || []).filter(i => !i.delivered && (isDrinkItem(i) || i.done || k.status === 'ready')).length;
+                const wait = awaitingPickup(k);
+                const pend = (k.items || []).filter(i => !i.delivered && (isDrinkItem(i) || (!wait && (i.done || k.status === 'ready')))).length;
                 const fl = foodItemsOf(k);
                 const prog = (!k.drinksOnly && k.status === 'cooking' && fl.length) ? ` · ${kitchenDoneCount(k)} de ${fl.length} listos` : '';
                 const rows = (k.items || []).map((i, idx) => {
-                    const can = i.delivered || isDrinkItem(i) || i.done || k.status === 'ready';
-                    const hecho = !i.delivered && !isDrinkItem(i) && (i.done || k.status === 'ready');
+                    const can = i.delivered || isDrinkItem(i) || (!wait && (i.done || k.status === 'ready'));
+                    const hecho = !i.delivered && !isDrinkItem(i) && !wait && (i.done || k.status === 'ready');
                     return `
                     <button type="button" ${can ? `onclick="deliverKitchenItem(${table.id},'${k.id}',${idx})"` : 'disabled'} class="w-full flex items-center gap-2 text-left px-2 py-1.5 rounded-lg border ${i.delivered ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200' : (can ? 'bg-slate-950/60 border-slate-700 text-slate-200' : 'bg-slate-950/30 border-slate-800 text-slate-500 cursor-not-allowed')}">
                         <span class="w-6 h-6 rounded-md shrink-0 flex items-center justify-center text-xs font-black ${i.delivered ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-transparent border border-slate-600'}">✓</span>
-                        <span class="text-xs font-bold">${i.qty}× ${dishBadge(i.num)}${escapeHtmlText(i.name)}${i.notes ? ` <span class="text-amber-300 italic">📝 ${escapeHtmlText(i.notes)}</span>` : ''}${isDrinkItem(i) && !i.delivered ? ' <span class="text-cyan-300">🍺 llévala ya</span>' : ''}${i.delivered ? ' · entregado' : (hecho ? ' <span class="text-emerald-300">· ✅ listo en cocina, llévalo</span>' : (!can ? ' · 🔥 en preparación' : ''))}</span>
+                        <span class="text-xs font-bold">${i.qty}× ${dishBadge(i.num)}${escapeHtmlText(i.name)}${i.notes ? ` <span class="text-amber-300 italic">📝 ${escapeHtmlText(i.notes)}</span>` : ''}${isDrinkItem(i) && !i.delivered ? ' <span class="text-cyan-300">🍺 llévala ya</span>' : ''}${i.delivered ? ' · entregado' : (hecho ? ' <span class="text-emerald-300">· ✅ listo en cocina, llévalo</span>' : (!can ? (k.status === 'ready' ? ' · confirma que lo recibiste' : ' · 🔥 en preparación') : ''))}</span>
                     </button>`; }).join('');
                 return `<div class="border rounded-xl p-2.5 space-y-1.5 ${l[1]}">
                     <p class="text-xs font-extrabold"><i class="fa-solid fa-fire-burner mr-1.5"></i>${k.drinksOnly ? 'Bebidas · listas para llevar 🍺' : `Cocina ${kitchenNumLabel(k.n)} · ${l[0]}${prog}`}</p>
+                    ${wait && k.status === 'ready' ? `<button type="button" onclick="confirmKitchenPickup(${table.id},'${k.id}')" class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg text-sm">🤝 YA RECIBÍ EL PEDIDO DE COCINA</button>` : ''}
                     <div class="space-y-1">${rows}</div>
-                    ${pend > 1 ? `<button type="button" onclick="deliverKitchenAll(${table.id},'${k.id}')" class="w-full py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-lg text-[11px]">✓ MARCAR TODO ENTREGADO</button>` : ''}
-                    <p class="text-[10px] opacity-70">Toca cada platillo cuando se lo lleves al cliente (solo los que cocina ya marcó como listos).</p>
+                    ${pend > 1 && !wait ? `<button type="button" onclick="deliverKitchenAll(${table.id},'${k.id}')" class="w-full py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-lg text-[11px]">✓ MARCAR TODO ENTREGADO</button>` : ''}
+                    <p class="text-[10px] opacity-70">Confirma que recibiste el pedido y después toca cada platillo al entregarlo al cliente.</p>
                 </div>`;
             }).join('') + `</div>`;
         }
@@ -1126,7 +1154,7 @@
         function openTicketModalForSnap(sale) {
             const closed = new Date(sale.closedAt);
             currentTicketData = {
-                kind: 'venta', tableId: null, saleFolio: sale.id, businessName: storeConfig.businessName || 'Marisquería Pargo',
+                kind: 'venta', tableId: null, saleFolio: sale.id, businessName: storeConfig.businessName || ('' + NEG.nombre + ''),
                 tableName: sale.tableName, guests: sale.guests, waiter: sale.waiter, folio: (sale.folioNum ? kitchenNumLabel(sale.folioNum) : 'Mesa'), method: sale.method || 'Efectivo',
                 dateStr: closed.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }),
                 timeStr: closed.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
@@ -1471,6 +1499,7 @@
             win.kitchen.forEach(k => {
                 const lk = lose.kitchen.find(x => x && x.id === k.id);
                 if (!lk || !Array.isArray(k.items) || !Array.isArray(lk.items)) return;
+                if (lk.receivedAt && !k.receivedAt) { k.receivedAt = lk.receivedAt; k.receivedBy = lk.receivedBy; }
                 let ch = false;
                 k.items.forEach((it, idx) => {
                     const li = lk.items[idx];
@@ -2563,7 +2592,7 @@
 
         // --- NOMBRE DEL RESTAURANTE Y WI-FI OPCIONAL ---
         function updateRestaurantName(newName) {
-            const cleanName = newName.trim() || 'Marisquería Pargo';
+            const cleanName = newName.trim() || ('' + NEG.nombre + '');
             storeConfig.businessName = cleanName;
             saveData();
 
@@ -2613,7 +2642,7 @@
                 URL.revokeObjectURL(url);
                 saveData();
                 applyStoreLogo();
-                updateRestaurantName(storeConfig.businessName || 'Marisquería Pargo');
+                updateRestaurantName(storeConfig.businessName || ('' + NEG.nombre + ''));
                 showToast('Logo actualizado en encabezado, menú QR y ticket', 'success');
             };
             img.onerror = () => { URL.revokeObjectURL(url); showToast('No se pudo leer la imagen', 'error'); };
@@ -2624,11 +2653,11 @@
             storeConfig.logo = '';
             saveData();
             applyStoreLogo();
-            updateRestaurantName(storeConfig.businessName || 'Marisquería Pargo');
+            updateRestaurantName(storeConfig.businessName || ('' + NEG.nombre + ''));
             showToast('Se restauró el logo original', 'info');
         }
         function syncStoreConfigInputs() {
-            const nameVal = storeConfig.businessName || 'Marisquería Pargo';
+            const nameVal = storeConfig.businessName || ('' + NEG.nombre + '');
             const printInput = document.getElementById('wifi-business-name');
             const enabledSelect = document.getElementById('wifi-enabled-select');
             const ssidInput = document.getElementById('wifi-ssid-input');
@@ -2705,7 +2734,7 @@
             const table = tables.find(t => t.id === tableId) || tables[0];
             // El archivo lleva el nombre del restaurante tal cual (con acentos), sin símbolos no permitidos
             const cleanPart = t => String(t || '').replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
-            const fileName = `Menu ${cleanPart(storeConfig.businessName) || 'Marisquería Pargo'} - ${cleanPart(table ? table.name : 'Mesa 1')}.pdf`;
+            const fileName = `Menu ${cleanPart(storeConfig.businessName) || ('' + NEG.nombre + '')} - ${cleanPart(table ? table.name : 'Mesa 1')}.pdf`;
 
             // Hojas a tamaño real (carta) fuera de pantalla, una tras otra con salto de página
             const data = buildPrintPages();
@@ -2837,7 +2866,7 @@
                 ? `Wi-Fi: ${storeConfig.wifiSsid || 'Disponible'}${storeConfig.wifiPass ? ' · Clave: ' + storeConfig.wifiPass : ''}`
                 : '';
             document.getElementById('ticket-disclaimer').textContent = isSale
-                ? 'Gracias por tu visita y tu preferencia. “Del mar a tu paladar”. Pedidos y reservaciones: 744 294 0816.'
+                ? ('Gracias por tu visita y tu preferencia. “' + NEG.lema + '”. Pedidos y reservaciones: ' + NEG.telefono + '.')
                 : 'Cuenta preliminar: no es comprobante de pago.';
         }
 
@@ -2848,7 +2877,7 @@
             const now = new Date();
             const total = table.items.reduce((s, i) => s + (i.price * i.qty), 0);
             currentTicketData = {
-                kind: 'cuenta', tableId: table.id, saleFolio: null, businessName: storeConfig.businessName || 'Marisquería Pargo',
+                kind: 'cuenta', tableId: table.id, saleFolio: null, businessName: storeConfig.businessName || ('' + NEG.nombre + ''),
                 tableName: table.name, guests: table.guests, waiter: table.waiter, folio: 'CUENTA',
                 dateStr: now.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }),
                 timeStr: now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
@@ -2884,7 +2913,7 @@
 
             const closed = sale.closedAt ? new Date(sale.closedAt) : null;
             currentTicketData = {
-                kind: 'venta', tableId: null, saleFolio: sale.id, businessName: storeConfig.businessName || 'Marisquería Pargo',
+                kind: 'venta', tableId: null, saleFolio: sale.id, businessName: storeConfig.businessName || ('' + NEG.nombre + ''),
                 tableName: sale.tableName, guests: sale.guests, waiter: sale.waiter, folio: (sale.folioNum ? kitchenNumLabel(sale.folioNum) + ' · ' + sale.id : sale.id), method: sale.method || 'Efectivo',
                 dateStr: closed ? closed.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
                 timeStr: closed ? closed.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) : (sale.time || '—'),
@@ -3059,7 +3088,7 @@
                 f(7, false); ink(GRAY); doc.text('Esperamos verle pronto', W / 2, y, { align: 'center' }); y += 3.4;
                 if (wifi) { doc.text(wifi, W / 2, y, { align: 'center' }); y += 3.4; }
                 f(6.2, false); ink([148, 163, 184]);
-                const disc = isSale ? 'Gracias por tu visita y tu preferencia. "Del mar a tu paladar". Pedidos y reservaciones: 744 294 0816.' : 'Cuenta preliminar: no es comprobante de pago.';
+                const disc = isSale ? ('Gracias por tu visita y tu preferencia. "' + NEG.lema + '". Pedidos y reservaciones: ' + NEG.telefono + '.') : 'Cuenta preliminar: no es comprobante de pago.';
                 doc.splitTextToSize(disc, CWN).forEach(l => { y += 2.9; doc.text(l, W / 2, y, { align: 'center' }); });
                 return y + 6;
             }
@@ -3426,7 +3455,7 @@
                     (k.items || []).forEach(i => {
                         if (i.delivered) return;
                         const isD = isDrinkItem(i);
-                        if (isD || i.done || k.status === 'ready') ready.push(`${i.qty}× ${escapeHtmlText(i.name)}${isD ? ' 🍺' : ''}`);
+                        if (isD || k.receivedAt || k.status === 'ready') ready.push(`${i.qty}× ${escapeHtmlText(i.name)}${isD ? ' 🍺' : ''}`);
                     });
                 });
                 const cooking = (t.kitchen || []).some(k => k.status === 'cooking' || k.status === 'new');
@@ -5600,7 +5629,7 @@
 
         // Arma las hojas (tamaño carta) del menú + las hojas de QR. Devuelve el HTML interno de cada hoja.
         function buildPrintPages() {
-            const restName = escapeHtmlText((storeConfig.businessName || 'Marisquería Pargo').toUpperCase());
+            const restName = escapeHtmlText((storeConfig.businessName || ('' + NEG.nombre + '')).toUpperCase());
             let m = document.getElementById('pdf-measure');
             if (!m) {
                 m = document.createElement('div');
@@ -5620,8 +5649,8 @@
                 <div class="text-center border-b-2 border-orange-500 pb-4">
                     <img src="${brand ? brand.src : ''}" alt="" class="h-24 w-auto mx-auto mb-2">
                     <h2 class="text-2xl font-black text-slate-900 tracking-tight uppercase">${restName}</h2>
-                    <p class="text-xs text-slate-600 font-semibold mt-1">Nuestro Menú · “Del mar a tu paladar”</p>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Pedidos y reservaciones: 744 294 0816 · 12:30 a 6:30 pm · Sin servicio los miércoles</p>
+                    <p class="text-xs text-slate-600 font-semibold mt-1">Nuestro Menú · “${NEG.lema}”</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Pedidos y reservaciones: ${NEG.telefono} · ${NEG.horario}</p>
                     <p class="text-[11px] text-slate-500 mt-0.5">Aceptamos transferencia y efectivo · Ostiones frescos y pescado de piedra: solo en temporada · Tragos y copas: Whisky, Bacardí, Torres, Tequila, Ron y Mezcal</p>
                 </div>`;
             push(headerHtml, meas(headerHtml));
@@ -5987,7 +6016,7 @@
             const fecha = (d, opts) => new Date(d + 'T12:00:00').toLocaleDateString('es-MX', opts);
             const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
             const largo = { day: 'numeric', month: 'long', year: 'numeric' };
-            const business = String(storeConfig.businessName || 'Marisquería Pargo');
+            const business = String(storeConfig.businessName || ('' + NEG.nombre + ''));
 
             const rows = [
                 band(1, 34, business.toUpperCase(), 1),
@@ -6261,7 +6290,7 @@
             const box = (l, v) => `<div style="flex:1;border:1px solid #ddd;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:10px;color:#666;text-transform:uppercase;">${l}</div><div style="font-size:16px;font-weight:800;color:#111;">${v}</div></div>`;
             return `<div style="font-family:Arial,sans-serif;color:#111;background:#fff;padding:18px;width:720px;">
                 <div style="text-align:center;border-bottom:3px solid #f97316;padding-bottom:8px;">
-                    <div style="font-size:20px;font-weight:900;text-transform:uppercase;">${escapeHtmlText(storeConfig.businessName || 'Marisquería Pargo')}</div>
+                    <div style="font-size:20px;font-weight:900;text-transform:uppercase;">${escapeHtmlText(storeConfig.businessName || ('' + NEG.nombre + ''))}</div>
                     <div style="font-size:13px;font-weight:700;margin-top:2px;">Corte del día · ${escapeHtmlText(fecha)}</div>
                     <div style="font-size:10px;color:#666;">Generado ${new Date().toLocaleString('es-MX')}</div>
                 </div>
@@ -6326,7 +6355,7 @@
             const total = sales.reduce((a, x) => a + x.total, 0);
             const cash = sales.filter(x => x.method !== 'Transferencia').reduce((a, x) => a + x.total, 0);
             const fecha = new Date(day + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-            const text = `📊 Corte del día · ${storeConfig.businessName || 'Marisquería Pargo'}\n${fecha}\n\nVentas: ${money(total)}\nCuentas: ${sales.length}\nEfectivo: ${money(cash)}\nTransferencia: ${money(total - cash)}`;
+            const text = `📊 Corte del día · ${storeConfig.businessName || ('' + NEG.nombre + '')}\n${fecha}\n\nVentas: ${money(total)}\nCuentas: ${sales.length}\nEfectivo: ${money(cash)}\nTransferencia: ${money(total - cash)}`;
             const wrap = document.createElement('div');
             wrap.style.cssText = 'position:fixed;left:-10000px;top:0;';
             wrap.innerHTML = corteDiaHtml(day);
@@ -6467,7 +6496,7 @@
             const fmtD = k => k ? new Date(k + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—';
             return `<div style="font-family:Arial,sans-serif;color:#111;background:#fff;padding:18px;width:720px;">
                 <div style="text-align:center;border-bottom:3px solid #f97316;padding-bottom:8px;">
-                    <div style="font-size:20px;font-weight:900;text-transform:uppercase;">${escapeHtmlText(storeConfig.businessName || 'Marisquería Pargo')}</div>
+                    <div style="font-size:20px;font-weight:900;text-transform:uppercase;">${escapeHtmlText(storeConfig.businessName || ('' + NEG.nombre + ''))}</div>
                     <div style="font-size:13px;font-weight:700;margin-top:2px;">${escapeHtmlText(title || 'Cierre semanal')} · del ${escapeHtmlText(first)} al ${escapeHtmlText(last)}</div>
                     <div style="font-size:10px;color:#666;">Generado ${new Date().toLocaleString('es-MX')}</div>
                 </div>
@@ -7169,7 +7198,7 @@
             return `
                 <div class="cust-mini-phone bg-slate-900 border-[5px] border-slate-800 rounded-[26px] shadow-xl overflow-hidden flex flex-col w-full max-w-[250px] mx-auto" style="height:400px">
                     <div class="bg-slate-950 px-3 py-1.5 flex items-center justify-between gap-1 text-[9px] text-slate-400 border-b border-slate-800 shrink-0">
-                        <span class="font-bold text-white truncate"><i class="fa-solid fa-fish text-orange-500 mr-1"></i>${escapeHtmlText(storeConfig.businessName || 'Marisquería Pargo')}</span>
+                        <span class="font-bold text-white truncate"><i class="fa-solid fa-fish text-orange-500 mr-1"></i>${escapeHtmlText(storeConfig.businessName || ('' + NEG.nombre + ''))}</span>
                         <span class="px-2 py-0.5 rounded-full font-bold ${st[1]} ${st[2]}">${st[0]}</span>
                     </div>
                     <div class="cust-mini-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-1.5 bg-slate-950 text-slate-100" data-tid="${t.id}" data-pane="cuenta">

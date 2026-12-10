@@ -228,7 +228,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
             function shell(b, chips, light) {
                 root.classList.toggle('lite', !!light);
                 var l = logo();
-                return `<div class="lv"><div class="lv-top"><div class="lv-top-in"><div class="lv-brand">${l ? `<img src="${l}">` : ''}<div><b>Marisquería PARGO</b><small>Pedidos para llevar · pagas al recoger</small></div><div class="lv-info-top">Pedidos y reservaciones: 744 294 0816<br>12:30 a 6:30 pm · Sin servicio los miércoles</div></div>${chips ? `<div class="lv-chips">${chips}</div>` : ''}</div></div><div class="lv-body">${b}</div></div>`;
+                return `<div class="lv"><div class="lv-top"><div class="lv-top-in"><div class="lv-brand">${l ? `<img src="${l}">` : ''}<div><b>${NEG.nombre}</b><small>Pedidos para llevar · pagas al recoger</small></div><div class="lv-info-top">Pedidos y reservaciones: ${NEG.telefono}<br>${NEG.horario}</div></div>${chips ? `<div class="lv-chips">${chips}</div>` : ''}</div></div><div class="lv-body">${b}</div></div>`;
             }
             function numMap() {
                 var order = MENU_CATEGORIES.map(function (c) { return c.key; }), m = {};
@@ -456,7 +456,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                         JsPDF = seed.constructor;
                     }
                     if (!JsPDF) { window.llvPop('No se pudo generar el PDF', 'Revisa tu conexión e intenta de nuevo.', '#7f1d1d'); return; }
-                    var biz = (MENUCFG && MENUCFG.businessName) || 'Marisquería PARGO';
+                    var biz = (MENUCFG && MENUCFG.businessName) || ('' + NEG.nombre + '');
                     var lg = null; try { lg = logo(); } catch (e) {}
                     var when = o.paidAt ? new Date(o.paidAt) : new Date();
                     var items = o.items || [];
@@ -527,7 +527,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
             function notifyReady(o) {
                 try {
                     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-                    var t = '¡Tu pedido #' + o.code + ' está listo!', op = { body: 'Ya puedes pasar a recogerlo en Marisquería PARGO.', tag: 'pargo-listo', requireInteraction: true, vibrate: [300, 150, 300] };
+                    var t = '¡Tu pedido #' + o.code + ' está listo!', op = { body: ('Ya puedes pasar a recogerlo en ' + NEG.nombre + '.'), tag: 'pargo-listo', requireInteraction: true, vibrate: [300, 150, 300] };
                     if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
                         navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.showNotification) r.showNotification(t, op); else new Notification(t, op); }).catch(function () { try { new Notification(t, op); } catch (e) {} });
                     } else new Notification(t, op);
@@ -552,7 +552,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                     if (st === 'cocina' && lastSt === 'nuevo') { chime('soft'); llvPop('🧾 ¡Recibimos tu pedido!', 'El restaurante ya lo aceptó. Te avisamos cuando empiecen a prepararlo.', '#0284c7'); }
                     else if (st === 'preparando') { chime('soft'); llvPop('👨‍🍳 ¡Estamos preparando tu pedido!', 'Ya lo están cocinando. Te avisamos cuando esté listo.', '#d97706'); }
                     else if (st === 'cocinado') { chime('soft'); llvPop('🍽️ ¡Tu comida ya está lista!', 'En un momento te avisamos para que pases por ella.', '#db2777'); }
-                    else if (st === 'cancelado') { llvPop('Pedido cancelado', 'Si tienes dudas llámanos al 744 294 0816.', '#7f1d1d'); }
+                    else if (st === 'cancelado') { llvPop('Pedido cancelado', ('Si tienes dudas llámanos al ' + NEG.telefono + '.'), '#7f1d1d'); }
                 }
                 if (st === 'listo' && lastSt && lastSt !== 'listo') { alertReady(); notifyReady(o); }
                 lastSt = st;
@@ -567,9 +567,9 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                     : st === 'cocinado' ? '¡Tu comida ya está lista en cocina! En un momento te avisamos para que pases por ella.'
                     : st === 'listo' ? '¡Tu pedido ya está listo! Puedes pasar a recogerlo. Muestra tu código <b>' + esc(o.code) + '</b>.'
                     : (st === 'entregado' || st === 'archivado') ? 'Tu pedido <b>' + esc(o.code) + '</b> fue entregado. ¡Buen provecho!'
-                    : 'Este pedido fue cancelado. Si tienes dudas llámanos al 744 294 0816.';
+                    : ('Este pedido fue cancelado. Si tienes dudas llámanos al ' + NEG.telefono + '.');
                 var done = (st === 'entregado' || st === 'archivado'); var paid = done && !!o.paidAt;
-                var banner = done ? '<div class="lv-thanks"><div class="lv-thanks-ic">✔</div><div class="lv-thanks-t">¡Gracias por tu compra!</div><div class="lv-thanks-s">Que disfrutes tu pedido 🦐 · Te esperamos pronto en Marisquería PARGO</div></div>' : st === 'listo' ? '<div style="margin:0 0 18px;padding:16px;border-radius:16px;background:#059669;color:#fff;font-size:22px;font-weight:800">✅ ¡Ya puedes pasar por tu pedido!</div>' : '';
+                var banner = done ? ('<div class="lv-thanks"><div class="lv-thanks-ic">✔</div><div class="lv-thanks-t">¡Gracias por tu compra!</div><div class="lv-thanks-s">Que disfrutes tu pedido 🦐 · Te esperamos pronto en ' + NEG.nombre + '</div></div>') : st === 'listo' ? '<div style="margin:0 0 18px;padding:16px;border-radius:16px;background:#059669;color:#fff;font-size:22px;font-weight:800">✅ ¡Ya puedes pasar por tu pedido!</div>' : '';
                 var items = (o.items || []).map(function (i) { return '<li>' + i.qty + ' × ' + esc(i.name) + (i.note ? ' <i style="color:#fbbf24">(' + esc(i.note) + ')</i>' : '') + '</li>'; }).join('');
                 root.innerHTML = shell('<div class="lv-track">' + banner + '<div style="font-size:13px;color:#94a3b8">Tu código</div><div style="font-size:44px;font-weight:800;letter-spacing:4px;color:#fbbf24">' + esc(o.code) + '</div>' +
                     (st === 'cancelado' ? '' : '<div style="display:flex;align-items:flex-start;margin:20px 0">' + bar + '</div>') +
@@ -773,7 +773,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                 }
                 g.textAlign = 'center'; g.fillStyle = '#0f172a';
                 g.font = '900 64px "Segoe UI", Roboto, Arial, sans-serif';
-                g.fillText(String((storeConfig && storeConfig.businessName) || 'Marisquería PARGO').toUpperCase(), W / 2, y + 60);
+                g.fillText(String((storeConfig && storeConfig.businessName) || ('' + NEG.nombre + '')).toUpperCase(), W / 2, y + 60);
                 g.fillStyle = '#ea580c'; g.font = '800 44px "Segoe UI", Roboto, Arial, sans-serif';
                 g.fillText('Pedidos para llevar', W / 2, y + 125);
                 var qy = y + 170;
@@ -782,7 +782,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                 g.fillStyle = '#0f172a'; g.font = '800 42px "Segoe UI", Roboto, Arial, sans-serif';
                 g.fillText('Escanea el código y haz tu pedido', W / 2, qy + 900 + 70);
                 g.fillStyle = '#64748b'; g.font = '600 32px "Segoe UI", Roboto, Arial, sans-serif';
-                g.fillText('Pagas al recoger · Pedidos y reservaciones: 744 294 0816', W / 2, qy + 900 + 120);
+                g.fillText(('Pagas al recoger · Pedidos y reservaciones: ' + NEG.telefono + ''), W / 2, qy + 900 + 120);
                 tmp.remove();
                 var blob = await new Promise(function (res) { c.toBlob(res, 'image/png'); });
                 var url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -883,7 +883,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                 (role() !== 'cocina' && inSt(o, S_COCINA) ? '<span style="' + bt + 'background:#422006;color:#fbbf24">🔥 En cocina…</span>' : '') +
                 (o.status === 'cocinado' ? '<span style="' + bt + 'background:#500724;color:#f9a8d4">🍽️ Cocina ya terminó</span>' : '') +
                 (adm && o.status === 'cocinado' ? '<button onclick="llvSet(\'' + o._id + '\',\'listo\')" style="' + bt + 'background:#059669">📣 Ya pueden pasar por él</button>' : '') +
-                (role() !== 'cocina' && o.status === 'listo' ? '<a href="https://wa.me/' + (typeof normalizePhone === 'function' && normalizePhone(o.phone) || '52' + o.phone) + '?text=' + encodeURIComponent('Hola ' + o.name + ', tu pedido #' + o.code + ' de Marisquería PARGO ya está listo para recoger.') + '" target="_blank" style="' + bt + 'background:#16a34a;color:#fff">Avisar por WhatsApp</a>' : '') +
+                (role() !== 'cocina' && o.status === 'listo' ? '<a href="https://wa.me/' + (typeof normalizePhone === 'function' && normalizePhone(o.phone) || '52' + o.phone) + '?text=' + encodeURIComponent('Hola ' + o.name + ', tu pedido #' + o.code + (' de ' + NEG.nombre + ' ya está listo para recoger.')) + '" target="_blank" style="' + bt + 'background:#16a34a;color:#fff">Avisar por WhatsApp</a>' : '') +
                 (adm && inSt(o, S_ENTREGA.concat(S_COCINA, S_NUEVO)) ? (webArrivedGet(o._id) ? '<span style="' + bt + 'background:#064e3b;color:#6ee7b7">✔ Cliente llegó</span>' : '<button onclick="llvArrived(\'' + o._id + '\')" style="' + bt + 'background:#7c3aed">🙋 Cliente llegó</button>') + ((o.status === 'cocinado' || o.status === 'listo') && webArrivedGet(o._id) ? '<button onclick="llvPay(\'' + o._id + '\',\'Efectivo\')" style="' + bt + 'background:#0ea5e9">Cobrar efectivo</button><button onclick="llvPay(\'' + o._id + '\',\'Transferencia\')" style="' + bt + 'background:#6366f1">Cobrar transf.</button>' : '<span style="' + bt + 'background:#1e293b;color:#fca5a5">🔒 Para cobrar falta: ' + [(o.status === 'cocinado' || o.status === 'listo') ? '' : 'que cocina termine', webArrivedGet(o._id) ? '' : 'que el cliente llegue'].filter(Boolean).join(' y ') + '</span>') : '') +
                 (adm ? '<button onclick="llvSet(\'' + o._id + '\',\'cancelado\')" style="' + bt + 'background:#7f1d1d">Cancelar</button>' : '') + '</div></div>';
         }

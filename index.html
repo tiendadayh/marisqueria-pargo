@@ -106,6 +106,22 @@ try{if(localStorage.getItem('pargo_theme')==='light')document.documentElement.cl
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script src="config.js"></script>
+    <script>
+    /* Datos del negocio: se cambian en config.js. Si falta alguno, se usa el de Pargo. */
+    window.NEG = {
+        nombre: typeof BUSINESS_NAME !== 'undefined' ? BUSINESS_NAME : 'Marisquería Pargo',
+        telefono: typeof BUSINESS_PHONE !== 'undefined' ? BUSINESS_PHONE : '744 294 0816',
+        horario: typeof BUSINESS_HOURS !== 'undefined' ? BUSINESS_HOURS : '12:30 a 6:30 pm · Sin servicio los miércoles',
+        lema: typeof BUSINESS_SLOGAN !== 'undefined' ? BUSINESS_SLOGAN : 'Del mar a tu paladar'
+    };
+    document.addEventListener('DOMContentLoaded', function () {
+        var cambiar = function (t) { return t.split('Marisquería Pargo').join(NEG.nombre).split('Del mar a tu paladar').join(NEG.lema); };
+        var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+        while ((n = w.nextNode())) { if (!/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName) && cambiar(n.nodeValue) !== n.nodeValue) n.nodeValue = cambiar(n.nodeValue); }
+        document.querySelectorAll('img[alt]').forEach(function (i) { i.alt = cambiar(i.alt); });
+        document.title = cambiar(document.title);
+    });
+    </script>
 
 
     <link rel="stylesheet" href="estilos.css">
