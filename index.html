@@ -195,6 +195,41 @@ html.llevar #theme-toggle{display:none}
 </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-orange-500 selection:text-white">
+<!-- PANTALLA DE CARGA -->
+    <style>
+#pargo-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  background:radial-gradient(90% 60% at 50% 35%,#0f3356 0%,#06182a 65%);color:#e6f3fc;transition:opacity .5s ease,visibility .5s}
+#pargo-splash.out{opacity:0;visibility:hidden}
+#pargo-splash .ps-logo{width:148px;height:129px;object-fit:cover;border-radius:26px;border:3px solid #ffa21f;box-shadow:0 18px 50px rgba(0,0,0,.55);animation:psIn .7s cubic-bezier(.2,.8,.2,1) both}
+#pargo-splash .ps-name{font-family:Archivo,Inter,sans-serif;font-weight:900;font-size:26px;letter-spacing:-.02em;margin:0}
+#pargo-splash .ps-sub{font-family:Inter,sans-serif;font-size:13px;color:#8fb3d1;margin:-12px 0 0}
+#pargo-splash .ps-bar{width:180px;height:4px;border-radius:4px;background:#12304f;overflow:hidden}
+#pargo-splash .ps-bar i{display:block;height:100%;width:40%;border-radius:4px;background:linear-gradient(90deg,#ff5a2c,#ffa21f);animation:psBar 1.1s ease-in-out infinite}
+#pargo-splash svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:90px;opacity:.35}
+@keyframes psIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes psBar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+@media (prefers-reduced-motion:reduce){#pargo-splash .ps-logo,#pargo-splash .ps-bar i{animation:none}}
+    </style>
+    <div id="pargo-splash" role="status" aria-label="Cargando">
+        <img class="ps-logo" src="logo.jpg" alt="">
+        <p class="ps-name">Marisquería Pargo</p>
+        <p class="ps-sub">Del mar a tu paladar</p>
+        <div class="ps-bar"><i></i></div>
+        <svg viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path fill="#1e4a78" d="M0 50c120-30 240-30 360 0s240 30 360 0 240-30 360 0 240 30 360 0v40H0z"/></svg>
+    </div>
+    <script>
+(function () {
+    var t0 = Date.now(), done = false;
+    try { if (typeof BUSINESS_NAME === 'string') document.querySelector('#pargo-splash .ps-name').textContent = BUSINESS_NAME; } catch (e) {}
+    function hide() {
+        if (done) return; done = true;
+        var el = document.getElementById('pargo-splash'); if (!el) return;
+        setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 600); }, Math.max(0, 900 - (Date.now() - t0)));
+    }
+    window.addEventListener('load', hide);
+    setTimeout(hide, 6000); /* sin internet o lento: nunca se queda atorada */
+})();
+    </script>
 
     <!-- Notificaciones Toast -->
     <div id="toast-container" class="fixed bottom-24 md:bottom-4 left-4 right-4 md:left-auto z-50 flex flex-col gap-2 md:max-w-sm pointer-events-none"></div>
@@ -1849,6 +1884,80 @@ window.pargoTagBadge = function (p) {
         return M[t] ? '<span class="lv-tag ' + t + '">' + M[t] + '</span>' : '';
     } catch (e) { return ''; }
 };
+</script>
+<!-- ENTRADA ANIMADA DESPUÉS DE INICIAR SESIÓN (admin y mesera) -->
+<style>
+.is-entering{position:relative;color:transparent!important;pointer-events:none}
+.is-entering::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;animation:wlSpin .7s linear infinite}
+#pargo-welcome{position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#e6f3fc;
+  background:radial-gradient(90% 60% at 50% 35%,#0f3356 0%,#06182a 70%);animation:wlIn .35s ease both}
+#pargo-welcome.out{animation:wlOut .55s cubic-bezier(.6,0,.2,1) forwards}
+#pargo-welcome img{width:118px;height:103px;object-fit:cover;border-radius:22px;border:3px solid #ffa21f;box-shadow:0 18px 50px rgba(0,0,0,.55);animation:wlPop .6s cubic-bezier(.2,.9,.25,1.2) both}
+#pargo-welcome .wl-check{width:46px;height:46px;border-radius:50%;background:#ff5a2c;display:flex;align-items:center;justify-content:center;margin-top:-34px;margin-left:96px;border:3px solid #06182a;animation:wlPop .5s .35s cubic-bezier(.2,.9,.25,1.3) both}
+#pargo-welcome .wl-check svg{width:22px;height:22px}
+#pargo-welcome .wl-check path{stroke-dasharray:30;stroke-dashoffset:30;animation:wlDraw .4s .7s ease forwards}
+#pargo-welcome h2{margin:6px 0 0;font-family:Archivo,Inter,sans-serif;font-weight:900;font-size:26px;letter-spacing:-.02em;animation:wlUp .5s .25s ease both}
+#pargo-welcome p{margin:-6px 0 0;font-family:Inter,sans-serif;font-size:14px;color:#8fb3d1;animation:wlUp .5s .4s ease both}
+@keyframes wlSpin{to{transform:rotate(360deg)}}
+@keyframes wlIn{from{opacity:0}to{opacity:1}}
+@keyframes wlOut{to{opacity:0;transform:scale(1.08);visibility:hidden}}
+@keyframes wlPop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes wlUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes wlDraw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){#pargo-welcome,#pargo-welcome *{animation-duration:.01s!important;animation-delay:0s!important}}
+</style>
+<script>
+(function () {
+    var CFG = {
+        'modal-admin-auth': { input: 'admin-user-input', btn: 'admin-auth-submit', err: 'admin-auth-error', title: function (u) { return 'Bienvenido'; }, sub: function (u) { return 'Abriendo el panel de administración'; } },
+        'modal-waitress-auth': { input: 'waitress-user-input', btn: 'waitress-auth-submit', err: 'waitress-auth-error', title: function (u) { return u ? '¡Buen turno, ' + u + '!' : '¡Buen turno!'; }, sub: function () { return 'Cargando tus mesas'; } }
+    };
+    var pending = null;
+    function $(id) { return document.getElementById(id); }
+    function stopBtn(c) { var b = $(c.btn); if (b && b.classList.contains('is-entering')) b.classList.remove('is-entering'); }
+    function welcome(c, user) {
+        var old = $('pargo-welcome'); if (old) old.remove();
+        var name = user ? user.charAt(0).toUpperCase() + user.slice(1) : '';
+        var logo = (document.getElementById('brand-logo') || {}).src || 'logo.jpg';
+        var d = document.createElement('div'); d.id = 'pargo-welcome';
+        d.innerHTML = '<img alt="" src="' + logo + '"><div class="wl-check"><svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';
+        var h = document.createElement('h2'); h.textContent = c.title(name);
+        var p = document.createElement('p'); p.textContent = c.sub(name);
+        d.appendChild(h); d.appendChild(p); document.body.appendChild(d);
+        setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 600); }, 1500);
+    }
+    function init() {
+        Object.keys(CFG).forEach(function (id) {
+            var m = $(id), c = CFG[id]; if (!m) return;
+            var f = m.querySelector('form');
+            if (f) f.addEventListener('submit', function () {
+                var hasUser = !$(c.input) || ($(c.input).offsetParent !== null);
+                pending = { id: id, user: hasUser && $(c.input) ? $(c.input).value.trim() : '', at: Date.now() };
+                var er = $(c.err); if (er) er.classList.add('hidden');
+                var b = $(c.btn); if (b) b.classList.add('is-entering');
+                setTimeout(function () { stopBtn(c); }, 12000); /* por si no hubo respuesta */
+            }, true);
+            m.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[onclick*="cancel"]')) { pending = null; stopBtn(c); } }, true);
+            /* Solo se observa la ventana y el mensaje de error (no todo lo de adentro), para no crear un ciclo infinito */
+            var wasOpen = !m.classList.contains('hidden');
+            new MutationObserver(function () {
+                var open = !m.classList.contains('hidden');
+                if (open === wasOpen) return;
+                wasOpen = open;
+                if (open) return;
+                stopBtn(c);
+                var e = $(c.err);
+                if (pending && pending.id === id && Date.now() - pending.at < 20000 && !(e && !e.classList.contains('hidden'))) welcome(c, pending.user);
+                pending = null;
+            }).observe(m, { attributes: true, attributeFilter: ['class'] });
+            var er0 = $(c.err);
+            if (er0) new MutationObserver(function () {
+                if (!er0.classList.contains('hidden')) stopBtn(c);
+            }).observe(er0, { attributes: true, attributeFilter: ['class'] });
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
 </script>
 </body>
 </html>

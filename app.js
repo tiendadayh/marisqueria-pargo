@@ -1110,16 +1110,18 @@
             return claim === table.sid ? 'ok' : 'ended';
         }
         function customerPinGateHtml(table) {
+            const lg = escapeHtmlText(storeConfig.logo || window._defaultLogoSrc || 'logo.jpg');
             return `
-                <div class="py-10 px-4 text-center space-y-4">
-                    <div class="w-16 h-16 mx-auto rounded-full bg-sky-500/15 border border-sky-500/40 flex items-center justify-center text-3xl">🔐</div>
-                    <h3 class="text-lg font-black text-white">${escapeHtmlText(table.name)}</h3>
-                    <p class="text-xs text-slate-400">Pide el <b class="text-sky-300">código de 4 dígitos</b> a tu mesera para ver y pedir en tu mesa.</p>
-                    <div class="flex gap-2 max-w-xs mx-auto">
-                        <input id="customer-join-pin" type="tel" inputmode="numeric" maxlength="4" placeholder="0000" onkeydown="if(event.key==='Enter')joinCustomerTable()" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-center text-lg font-black tracking-[0.4em] focus:outline-none focus:border-sky-500">
-                        <button onclick="joinCustomerTable()" class="px-5 bg-sky-600 hover:bg-sky-500 text-white font-black text-xs rounded-xl">Entrar</button>
-                    </div>
-                    <p class="text-[10px] text-slate-500">Si vienen varios en la mesa, comparten el mismo código.</p>
+                <div class="cv-pin">
+                    <img class="cv-logo" src="${lg}" alt="">
+                    <span class="cv-mesa">${escapeHtmlText(table.name)}</span>
+                    <h3 class="cv-title">Bienvenido</h3>
+                    <p class="cv-pin-help">Escribe el código de 4 números que te dio tu mesera para ver tu cuenta y pedir desde tu celular.</p>
+                    <input id="customer-join-pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="····" aria-label="Código de 4 números"
+                        oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,4); if(this.value.length===4) joinCustomerTable()"
+                        onkeydown="if(event.key==='Enter')joinCustomerTable()" class="cv-pin-input">
+                    <button onclick="joinCustomerTable()" class="cv-pin-btn">Ver mi mesa</button>
+                    <p class="cv-pin-foot">Si vienen varios en la mesa, todos usan el mismo código.</p>
                 </div>`;
         }
         // --- TICKET PDF PARA EL CLIENTE DE MESA (QR): solo el suyo, y él decide si lo descarga ---
@@ -7140,7 +7142,7 @@
         function customerMenuCardHtml(prod) {
             const available = isItemAvailable(prod);
             return `
-                    <div class="bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden ${available ? '' : 'opacity-70'}">
+                    <div class="cv-dish bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden ${available ? '' : 'opacity-70'}">
                         <div class="relative cursor-zoom-in dish-frame" style="${dishBgStyle(prod.image)}" onclick="dishZoomSku('${prod.sku}')">
                             <img src="${escapeHtmlText(prod.image || '')}" loading="lazy" class="dish-fit ${available ? '' : 'grayscale'}" onerror="this.onerror=null;this.src=menuIcon('${prod.category}')">
                             <div class="absolute top-1.5 left-1.5">${dishBadge(dishNum(prod))}</div>
@@ -7306,7 +7308,7 @@
             } else {
                 table.items.forEach(item => {
                     itemsHtml += `
-                        <div class="flex items-center justify-between bg-slate-900 p-3 rounded-2xl border border-slate-800">
+                        <div class="cv-item flex items-center justify-between bg-slate-900 p-3 rounded-2xl border border-slate-800">
                             <div class="flex items-center gap-3">
                                 ${dishImgHtml(item, 'w-14 rounded-xl')}
                                 <div>
@@ -7326,7 +7328,7 @@
             const menuStatusHtml = catalogByNumber().map(prod => {
                 const available = isItemAvailable(prod);
                 return `
-                    <div class="bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden ${available ? '' : 'opacity-70'}">
+                    <div class="cv-dish bg-slate-900/80 rounded-2xl border border-slate-800 overflow-hidden ${available ? '' : 'opacity-70'}">
                         <div class="relative cursor-zoom-in dish-frame" style="${dishBgStyle(prod.image)}" onclick="dishZoomSku('${prod.sku}')">
                             <img src="${escapeHtmlText(prod.image || '')}" loading="lazy" class="dish-fit ${available ? '' : 'grayscale'}" onerror="this.onerror=null;this.onerror=null;this.src=menuIcon('${prod.category}')">
                             <div class="absolute top-1.5 left-1.5">${dishBadge(dishNum(prod))}</div>
@@ -7392,21 +7394,22 @@
             const phoneEl = document.getElementById('customer-phone-input');
             const phoneHadFocus = !!phoneEl && document.activeElement === phoneEl;
             container.innerHTML = `
-                <div class="text-center py-1 space-y-1">
-                    <span class="px-3 py-1 bg-orange-500/20 text-orange-400 rounded-full text-xs font-bold border border-orange-500/30">${table.name}</span>
-                    <h3 class="text-lg font-black text-white">Tu cuenta en vivo</h3>
-                    ${table.status === 'free' ? '<p class="text-[10px] text-orange-400 font-semibold">Mesa disponible</p>' : `<div class="flex items-center justify-center gap-3 mx-auto mt-1 px-3.5 py-2 rounded-2xl bg-slate-900 border border-slate-800" style="max-width:280px">${staffAvatarHtml(table.waiter, 52)}<div class="text-left min-w-0"><p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Te atiende</p><p class="text-base font-black text-white truncate">${escapeHtmlText(table.waiter || '—')}</p></div></div>`}
+                <div class="cv-hero text-center py-1 space-y-1">
+                    <img class="cv-logo" src="${escapeHtmlText(storeConfig.logo || window._defaultLogoSrc || 'logo.jpg')}" alt="">
+                    <span class="cv-mesa px-3 py-1 bg-orange-500/20 text-orange-400 rounded-full text-xs font-bold border border-orange-500/30">${table.name}</span>
+                    <h3 class="cv-title text-lg font-black text-white">Tu cuenta en vivo</h3>
+                    ${table.status === 'free' ? '<p class="text-[10px] text-orange-400 font-semibold">Mesa disponible</p>' : `<div class="flex items-center justify-center gap-3 mx-auto mt-1 px-3.5 py-2 rounded-2xl bg-slate-900 border border-slate-800" style="max-width:280px">${staffAvatarHtml(table.waiter, 52)}<div class="text-left min-w-0"><p class="text-[10px] font-bold text-slate-400">Te atiende</p><p class="text-base font-black text-white truncate">${escapeHtmlText(table.waiter || '—')}</p></div></div>`}
                     <p class="text-[10px] font-bold ${cloudSyncStatus.state === 'ok' ? 'text-emerald-400' : (cloudSyncStatus.state === 'error' ? 'text-rose-400' : 'text-amber-300')}">${cloudSyncStatus.state === 'ok' ? '🟢 En vivo' : (cloudSyncStatus.state === 'error' ? '🔴 ' : '🟡 ') + cloudSyncStatus.msg}</p>
                 </div>
 
                 <div class="space-y-2">
-                    <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Lo que has pedido</p>
+                    <p class="cv-h text-[11px] font-bold text-slate-400">Lo que has pedido</p>
                     ${itemsHtml}
                 </div>
 
-                <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2 text-xs">
-                    <div class="flex justify-between text-base font-black text-white">
-                        <span>TOTAL A PAGAR:</span>
+                <div class="cv-total bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2 text-xs">
+                    <div class="flex justify-between items-end text-base font-black text-white">
+                        <span>Total a pagar</span>
                         <span class="text-emerald-400 text-lg">$${total.toFixed(2)} MXN</span>
                     </div>
                 </div>
@@ -7417,7 +7420,7 @@
 
                 ${transferCustomerHtml}
 
-                <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2">
+                <div class="cv-card bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2">
                     <p class="text-xs font-bold text-white"><i class="fa-brands fa-whatsapp text-emerald-400 text-base mr-1.5"></i>¿Quieres tu ticket por WhatsApp?</p>
                     ${table.customerPhone ? `
                         <p class="text-xs text-emerald-300 font-semibold">Te lo enviaremos al ${formatPhoneDisplay(table.customerPhone)}</p>
@@ -7432,7 +7435,7 @@
                 </div>
 
                 <details id="customer-menu-details" class="pt-1" ${menuOpen} ontoggle="customerMenuOpen = this.open">
-                    <summary class="cursor-pointer text-[11px] font-bold text-slate-400 uppercase tracking-wider py-2">🍽️ Menú · elige por categoría o escribe el número</summary>
+                    <summary class="cv-h cv-sum cursor-pointer text-[11px] font-bold text-slate-400 py-2">Menú del día <small>Elige por categoría o escribe el número</small></summary>
                     <div class="flex gap-2 items-center bg-slate-900 border border-amber-500/40 rounded-2xl p-2">
                         <span class="px-2 py-1 rounded-lg bg-amber-500 text-slate-950 text-sm font-black">Nº</span>
                         <input id="customer-num-input" type="search" inputmode="search" autocomplete="off" value="${escapeHtmlText(customerNumQ)}" oninput="setCustomerNumQ(this.value)" placeholder="Número o nombre (ej. 10, cerveza)" class="flex-1 min-w-0 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500">

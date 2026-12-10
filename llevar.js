@@ -224,7 +224,14 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                 return fetch(u, o).finally(function () { clearTimeout(t); });
             }
 
-            function logo() { var im = Array.prototype.find.call(document.images, function (i) { return i.src.indexOf('data:image/jpeg') === 0 && i.src.length > 20000; }); return im ? im.src : ''; }
+            // Logo del negocio: siempre logo.jpg (antes tomaba la primera foto grande de la página, que podía ser un platillo)
+            var LOGO_DATA = '';
+            try {
+                fetch('logo.jpg').then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) {
+                    if (!bl) return; var fr = new FileReader(); fr.onload = function () { LOGO_DATA = fr.result; }; fr.readAsDataURL(bl);
+                }).catch(function () {});
+            } catch (e) {}
+            function logo() { return LOGO_DATA || 'logo.jpg'; }
             function shell(b, chips, light) {
                 root.classList.toggle('lite', !!light);
                 var l = logo();
@@ -466,7 +473,7 @@ html.llevar,html.llevar body{overflow:auto!important;height:auto!important}
                     var draw = function (d) {
                         var y = M, dash = function () { try { d.setLineDashPattern([1, 1], 0); } catch (e) {} }, solid = function () { try { d.setLineDashPattern([], 0); } catch (e) {} };
                         d.setTextColor(15, 23, 42);
-                        if (lg) { try { d.addImage(lg, 'JPEG', W / 2 - 9, y, 18, 18); y += 21; } catch (e) {} }
+                        if (lg && lg.indexOf('data:') === 0) { try { d.addImage(lg, 'JPEG', W / 2 - 9, y, 18, 18); y += 21; } catch (e) {} }
                         d.setFont('helvetica', 'bold'); d.setFontSize(12);
                         d.splitTextToSize(T(biz).toUpperCase(), CW).forEach(function (ln) { d.text(ln, W / 2, y + 3, { align: 'center' }); y += 5; });
                         d.setFont('helvetica', 'normal'); d.setFontSize(7); d.setTextColor(100, 116, 139);
