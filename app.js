@@ -1137,7 +1137,10 @@
                 if (!snap || snap.sid !== last || !(snap.items || []).length) return null;
                 if (!snap.endedAt) { snap.endedAt = new Date().toISOString(); localStorage.setItem(sk, JSON.stringify(snap)); }
                 if (new Date(snap.endedAt).getTime() < lim) return null;
-                const lp = (table.lastPay && table.lastPay.sid === snap.sid) ? table.lastPay : null;
+                const lp = (table.lastPay && table.lastPay.sid === snap.sid) ? table.lastPay : (snap.paid || null);
+                // Mesa liberada sin cobrar: no hay ticket. El pago se recuerda en el celular aunque la mesa se vuelva a abrir.
+                if (!lp) return null;
+                if (!snap.paid) { snap.paid = lp; localStorage.setItem(sk, JSON.stringify(snap)); }
                 return { id: 'SNAP:' + snap.sid, snap: true, sid: snap.sid, closedAt: (lp && lp.at) || snap.endedAt, tableName: snap.tableName, guests: snap.guests,
                     waiter: snap.waiter, folioNum: snap.folioN, method: (lp && lp.method) || snap.method || 'Efectivo', items: snap.items, total: (lp && lp.total != null) ? lp.total : snap.total,
                     received: (lp && lp.received != null) ? lp.received : null, change: lp ? (lp.change || 0) : 0 };
