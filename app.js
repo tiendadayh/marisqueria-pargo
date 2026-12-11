@@ -7210,7 +7210,7 @@
                         <div class="min-w-0 flex-1">
                             <p class="text-[10px] font-bold text-white leading-tight">${dishBadge(dishNumByItem(i))}${escapeHtmlText(i.name)}</p>
                             ${i.notes ? `<p class="text-[9px] text-orange-300 italic leading-tight">Nota: ${escapeHtmlText(i.notes)}</p>` : ''}
-                            <p class="text-[10px] text-slate-400">$${i.price.toFixed(2)} × ${i.qty}</p>
+                            <p class="text-[10px] text-slate-400">$${i.price.toFixed(2)} c/u · total ${i.qty}</p>
                         </div>
                         <span class="text-[11px] font-black text-emerald-400 whitespace-nowrap">$${(i.price * i.qty).toFixed(0)}</span>
                     </div>`).join('');
@@ -7337,10 +7337,9 @@
                                 ${dishImgHtml(item, 'w-14 rounded-xl')}
                                 <div>
                                     <h5 class="text-xs font-bold text-white">${dishBadge(dishNumByItem(item))}${escapeHtmlText(item.name)}</h5>
-                                    <p class="text-[10px] text-slate-400">$${item.price.toFixed(2)} x ${item.qty} u.</p>
+                                    <p class="text-[10px] text-slate-400">$${item.price.toFixed(2)} c/u · total ${item.qty}</p>
                                     ${itemNotesHtml(table, item)}
-                                    ${getPendingQty(item) > 0 ? `<p class="text-[10px] text-amber-300 font-semibold">⏳ ${getPendingQty(item)} por confirmar</p>` : ''}
-                                    ${itemKitchenBadgesHtml(table, item)}
+                                    <div>${getConfirmedQty(item) > 0 ? `<span class="inline-block mt-0.5 mr-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"><i class="fa-solid fa-lock"></i> ${getConfirmedQty(item)} confirmado${getConfirmedQty(item) > 1 ? 's' : ''}</span>` : ''}${getPendingQty(item) > 0 ? `<span class="inline-block mt-0.5 mr-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">+${getPendingQty(item)} por confirmar</span>` : ''}${itemKitchenBadgesHtml(table, item)}</div>
                                 </div>
                             </div>
                             <span class="text-xs font-black text-emerald-400">$${(item.price * item.qty).toFixed(2)}</span>
