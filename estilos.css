@@ -531,3 +531,17 @@ body.customer-locked #brand-logo { height: 52px !important; border: 2px solid va
 #customer-phone-bar { background: rgba(6,24,42,.96) !important; border-bottom: 2px solid var(--sol) !important; }
 #customer-phone-logo { width: 34px; height: 30px; object-fit: cover; border-radius: 8px; border: 1.5px solid var(--sol); }
 #customer-phone-restaurant-name { font-family: Archivo, Inter, sans-serif; font-weight: 900; }
+/* ===== Animaciones de botones ===== */
+button { transition: translate .18s ease, scale .12s ease, box-shadow .18s ease, filter .18s ease, background-color .18s ease; }
+@media (hover: hover) {
+  button:not(:disabled):hover { translate: 0 -2px; filter: brightness(1.12); box-shadow: 0 6px 16px rgba(249,115,22,.35); }
+  button:not(:disabled):hover i { animation: btn-icono .5s ease; }
+}
+button:not(:disabled):active { scale: .94; translate: 0 0; }
+@keyframes btn-icono { 30% { rotate: -14deg; scale: 1.2; } 60% { rotate: 10deg; } }
+
+/* Latido para los botones del pedido desde la mesa */
+#pm-cart button[onclick="pmSend()"]:not(:disabled), #pm-inbox button:last-child, #pm-more { animation: btn-latido 1.8s ease-in-out infinite; }
+@keyframes btn-latido { 50% { scale: 1.03; box-shadow: 0 0 0 6px rgba(16,185,129,.22); } }
+
+@media (prefers-reduced-motion: reduce) { button, button i, #pm-more { animation: none !important; transition: none !important; } }

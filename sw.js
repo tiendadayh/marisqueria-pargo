@@ -4,7 +4,7 @@
    - Las librerías externas (Tailwind, Font Awesome, Firebase, QR, PDF, fuentes) también se guardan,
      porque sin ellas la página abre sin estilos o sin funciones.
    - Los datos (Firestore) NO se guardan aquí: la propia app los guarda en el dispositivo. */
-const VERSION = 'gastropos-v18';
+const VERSION = 'gastropos-v20';
 const SHELL = ['./', './index.html', './app.js', './llevar.js', './pedidos-mesa.js', './estilos.css', './logo.jpg', './config.js',
   './manifest.webmanifest', './icon-192.png', './apple-touch-icon.png'];
 const LIBS = [
@@ -48,7 +48,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
 
   // Página (incluye ?mesa=..., ?vista=cocina, ?vista=mesero, ?vista=llevar): primero internet, si no hay, la guardada
-  if (req.mode === 'navigate' && url.origin === location.origin) {
+  if (req.mode === 'navigate' && url.origin === location.origin && url.pathname.indexOf('tablero3d') < 0) { // el tablero 3D no debe reemplazar la copia de index.html
     e.respondWith((async () => {
       const c = await caches.open(VERSION);
       try {
