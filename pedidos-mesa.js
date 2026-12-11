@@ -181,3 +181,141 @@
   };
   setInterval(() => { try { drawInbox(); drawToggle(); } catch (e) {} }, 1200);
 })();
+
+// ===== Animación al tocar: cada cosa con su movimiento y su color =====
+(function () {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const TOCABLE = 'button, a[href], label, summary, select, [onclick], [role="button"], input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"], .mon-card, .fp-t, .stf-card, .caja-card, .mon-stat';
+
+  function buscar(el) {
+    for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (el.matches(TOCABLE) || typeof el.onclick === 'function') {
+        const solo = (el.getAttribute('onclick') || '').trim();
+        if (/^event\.stopPropagation\(\);?$/.test(solo)) return null; // fondo de una ventana, no es botón
+        return el;
+      }
+    }
+    return null;
+  }
+
+  // --- Que nada se quede marcado alrededor después de tocar o mantener apretado ---
+  const estilo = document.createElement('style');
+  estilo.textContent = `
+    button, a, label, summary, [onclick], [role="button"], .mon-card, .fp-t, .stf-card, .caja-card, .mon-stat {
+      -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+    button, [role="button"], .mon-card, .fp-t { -webkit-user-select: none; user-select: none; }
+    .pm-sin-marca { outline-color: transparent !important; filter: none !important; translate: 0 0 !important; }
+    .pm-sin-marca:hover { box-shadow: none !important; transform: none !important; }
+    @media (hover: none) { .mon-card:hover, .stf-card:hover, .fp-t:hover { transform: none !important; } }`;
+  document.head.appendChild(estilo);
+  function desmarcar(el) {
+    el.classList.add('pm-sin-marca');
+    el.addEventListener('pointerleave', () => el.classList.remove('pm-sin-marca'), { once: true });
+    if (el.matches('button, a, [role="button"], .fp-t')) el.blur();
+  }
+
+  // --- El color sale de la misma cosa que se toca ---
+  function vivo(c) { // devuelve "r,g,b" solo si es un color de verdad (no gris, blanco ni transparente)
+    const m = String(c || '').match(/rgba?\((\d+)[, ]+(\d+)[, ]+(\d+)(?:[,\/ ]+([\d.]+))?/);
+    if (!m) return null;
+    const v = [+m[1], +m[2], +m[3]];
+    if (m[4] !== undefined && +m[4] < 0.1) return null;
+    return Math.max(...v) - Math.min(...v) > 70 && Math.max(...v) > 110 ? v.join(',') : null;
+  }
+  function hex(h) {
+    const m = String(h || '').trim().match(/^#([0-9a-f]{6})$/i);
+    return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)).join(',') : null;
+  }
+  function colorDe(el) {
+    const cs = getComputedStyle(el);
+    if (el.matches('.mon-card')) { const a = cs.getPropertyValue('--acc').trim(); return hex(a) || vivo(a) || '16,185,129'; }
+    if (el.matches('.fp-t')) return vivo(cs.color) || vivo(cs.borderTopColor) || '16,185,129';
+    const icono = el.querySelector('i');
+    return vivo(cs.backgroundColor) || vivo(cs.backgroundImage) || vivo(cs.color) ||
+      (icono && vivo(getComputedStyle(icono).color)) || vivo(cs.borderTopColor) || '255,162,31';
+  }
+
+  function capa(r, radio, extra) {
+    const d = document.createElement('div');
+    d.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${radio};box-sizing:border-box;pointer-events:none;z-index:2147483000;${extra}`;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 750);
+    return d;
+  }
+
+  function onda(el, r, x, y, c) {
+    const radio = getComputedStyle(el).borderRadius;
+    const caja = capa(r, radio, 'overflow:hidden');
+    const d = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+    const gota = document.createElement('div');
+    gota.style.cssText = `position:absolute;left:${x - d / 2}px;top:${y - d / 2}px;width:${d}px;height:${d}px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.5) 0%,rgba(${c},.55) 45%,rgba(${c},0) 72%)`;
+    caja.appendChild(gota);
+    gota.animate([{ transform: 'scale(0)', opacity: 1 }, { transform: 'scale(1.15)', opacity: 0 }], { duration: 600, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+  }
+
+  // --- Cada icono se mueve según lo que hace ---
+  const R = (...g) => g.map(v => ({ rotate: v + 'deg' }));
+  const T = (...p) => p.map(v => ({ translate: v }));
+  const MOVIMIENTOS = [
+    [/trash|xmark|ban/, [...T('0', '-5px', '5px', '-4px', '4px', '0')]],                 // borrar: tiembla
+    [/plus|rotate|sync|arrows-spin|gear|moon|sun/, R(0, 360)],                            // agregar / ajustes: gira
+    [/bell/, R(0, -28, 24, -18, 12, 0)],                                                  // campana: suena
+    [/check|dollar|money|cash|receipt|credit/, [{ scale: 1 }, { scale: 1.8 }, { scale: .85 }, { scale: 1 }]], // cobrar / listo: salta
+    [/print|download|file/, T('0', '0 6px', '0 -4px', '0 2px', '0')],                     // imprimir / bajar: rebota hacia abajo
+    [/arrow|chevron|paper-plane/, T('0', '9px -3px', '-3px 0', '0')],                     // enviar / avanzar: se desliza
+    [/fire|utensils|bowl|fish|shrimp|martini|mug|glass/, R(0, -22, 22, -12, 0)]           // cocina y comida: se menea
+  ];
+  function icono(el) {
+    const i = el.querySelector('i[class*="fa-"]');
+    if (!i || i.classList.contains('fa-spin')) return;
+    const clases = i.className.replace(/fa-(solid|regular|brands)/g, '');
+    const m = MOVIMIENTOS.find(x => x[0].test(clases));
+    const antes = i.style.display;
+    if (getComputedStyle(i).display === 'inline') { i.style.display = 'inline-block'; setTimeout(() => { i.style.display = antes; }, 600); }
+    i.animate(m ? m[1] : [{ rotate: '0deg', scale: 1 }, { rotate: '-16deg', scale: 1.35 }, { rotate: '12deg', scale: 1.15 }, { rotate: '0deg', scale: 1 }], { duration: 550, easing: 'ease-in-out' });
+  }
+
+  // --- Las mesas: la mesa late y las sillas se abren ---
+  function mesa(el) {
+    const top = el.querySelector('.mesa-top');
+    if (!top) return;
+    top.animate([{ scale: 1 }, { scale: .86 }, { scale: 1.13 }, { scale: .97 }, { scale: 1 }], { duration: 600, easing: 'ease-out' });
+    el.querySelectorAll('.mesa-chair').forEach(s => s.animate([{ scale: 1 }, { scale: 1.28 }, { scale: .95 }, { scale: 1 }], { duration: 600, easing: 'ease-out' }));
+  }
+
+  document.addEventListener('click', (e) => {
+    const el = buscar(e.target);
+    if (!el || el.disabled || !el.animate) return;
+    if (!e.clientX && !e.clientY && el.tagName === 'INPUT' && el.closest('label')) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.width * r.height > innerWidth * innerHeight * 0.5) return;
+    const porTeclado = !e.clientX && !e.clientY;
+    if (!porTeclado) desmarcar(el);
+    const c = colorDe(el);
+    onda(el, r, porTeclado ? r.width / 2 : e.clientX - r.left, porTeclado ? r.height / 2 : e.clientY - r.top, c);
+
+    const f = r.width > 220 ? 0.4 : 1;
+    el.animate([{ scale: 1 }, { scale: 1 - 0.09 * f, offset: .25 }, { scale: 1 + 0.06 * f, offset: .6 }, { scale: 1 - 0.015 * f, offset: .82 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
+
+    if (el.querySelector('.mesa-top')) mesa(el); else icono(el);
+  }, true);
+})();
+
+
+// ===== Cliente: la barra de categorías se queda donde la dejó (no regresa a "Todos") =====
+(function () {
+  const barra = () => document.querySelector('#customer-menu-body > div:first-child');
+  let pos = 0;
+  ['refreshCustomerMenuBody', 'renderCustomerView'].forEach(nombre => {
+    const base = window[nombre];
+    if (typeof base !== 'function') return;
+    window[nombre] = function () {
+      const antes = barra();
+      if (antes && antes.clientWidth) pos = antes.scrollLeft;
+      const res = base.apply(this, arguments);
+      const ahora = barra();
+      if (ahora) ahora.scrollLeft = pos;
+      return res;
+    };
+  });
+})();
