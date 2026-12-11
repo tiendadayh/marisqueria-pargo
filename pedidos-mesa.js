@@ -2,7 +2,7 @@
 (function () {
   const esc = (s) => escapeHtmlText(String(s == null ? '' : s));
   const roomRef = () => cloudDb.collection('gastropos_rooms').doc(FIRESTORE_ROOM_DOC);
-  let cart = {}, cartSid = '', note = '', open = false, sending = false;
+  let cart = {}, cartSid = '', notes = {}, open = false, sending = false;
 
   // El primer pedido es libre; para agregar más, la mesera tiene que activarlo
   const abierto = (t) => !!(t.abrirMas && t.abrirMas.sid === t.sid && t.abrirMas.on);
@@ -41,53 +41,59 @@
 
   const baseRender = renderCustomerView;
   renderCustomerView = function () {
-    const focused = document.activeElement && document.activeElement.id === 'pm-note';
+    const a = document.activeElement;
+    const id = a && a.id && a.id.indexOf('pm-note-') === 0 ? a.id : '';
+    const desde = id ? a.selectionStart : 0, hasta = id ? a.selectionEnd : 0;
     baseRender.apply(this, arguments);
     drawCart();
-    if (focused) { const n = document.getElementById('pm-note'); if (n) n.focus(); }
+    const n = id && document.getElementById(id); // sigue escribiendo en la misma nota
+    if (n) { n.focus({ preventScroll: true }); n.setSelectionRange(desde, hasta); }
   };
 
   function drawCart() {
     const footer = document.getElementById('customer-mobile-footer');
-    const old = document.getElementById('pm-cart'); if (old) old.remove();
+    const old = document.getElementById('pm-cart');
+    const lista = document.getElementById('pm-list'), subido = lista ? lista.scrollTop : 0;
+    if (old) old.remove();
     if (!customerLockedMesaCode || !footer) return;
     const t = getCustomerTable();
     if (!t || !t.sid || t.status === 'free' || customerSessionGate(t) !== 'ok') return;
-    if (cartSid !== t.sid) { cart = {}; note = ''; cartSid = t.sid; }
+    if (cartSid !== t.sid) { cart = {}; notes = {}; cartSid = t.sid; }
     const rows = Object.keys(cart).map(sku => ({ p: catalog.find(c => c.sku === sku), q: cart[sku] })).filter(r => r.p);
     const count = rows.reduce((s, r) => s + r.q, 0);
     const total = rows.reduce((s, r) => s + r.q * r.p.price, 0);
     const sent = (t.solicitudes || []).filter(s => s.sid === t.sid).slice(-3);
     const label = { wait: '⏳ Esperando a tu mesera', ok: '✅ Aceptado', no: '❌ No aceptado, pregunta a tu mesera' };
-    let h = sent.map(s => `<p class="text-[11px] text-slate-300 mb-1"><b>${label[s.st]}:</b> ${s.items.map(i => i.qty + '× ' + esc(i.name)).join(', ')}</p>`).join('');
+    let h = sent.map(s => `<p class="text-[11px] text-slate-300 mb-1"><b>${label[s.st]}:</b> ${s.items.map(i => i.qty + '× ' + esc(i.name) + (i.note ? ' (' + esc(i.note) + ')' : '')).join(', ')}</p>`).join('');
     if (!puedePedir(t)) h += '<p class="text-[11px] text-center text-amber-300 font-bold mb-1">¿Quieres agregar más? Llama a tu mesera para que lo active.</p>';
     else if (abierto(t) && !count) h += '<p class="text-[11px] text-center text-emerald-300 font-bold mb-1">Ya puedes agregar más desde el menú.</p>';
     if (count && puedePedir(t)) {
       h += `<button type="button" onclick="pmToggle()" class="w-full py-3 bg-orange-500 text-slate-950 font-black rounded-2xl text-xs">Tu pedido: ${count} · $${total.toFixed(2)} ${open ? '▾' : '▸ Revisar'}</button>`;
-      if (open) h += '<div style="max-height:32vh;overflow:auto">' + rows.map(r => `<div class="flex items-center gap-2 py-1 text-xs text-white"><span class="flex-1">${esc(r.p.name)}</span><button onclick="pmAdd('${esc(r.p.sku)}',-1)" class="px-3 py-1 bg-slate-800 rounded-lg">−</button><b>${r.q}</b><button onclick="pmAdd('${esc(r.p.sku)}',1)" class="px-3 py-1 bg-slate-800 rounded-lg">+</button></div>`).join('') +
-        `</div><input id="pm-note" maxlength="80" value="${esc(note)}" oninput="pmNote(this.value)" placeholder="Nota: sin cebolla, poco picante…" class="w-full my-1 p-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs">
+      if (open) h += '<div id="pm-list" style="max-height:40vh;overflow:auto">' + rows.map(r => `<div class="py-1.5 border-b border-slate-800"><div class="flex items-center gap-2 text-xs text-white"><span class="flex-1">${esc(r.p.name)}</span><button onclick="pmAdd('${esc(r.p.sku)}',-1)" class="px-3 py-1 bg-slate-800 rounded-lg">−</button><b>${r.q}</b><button onclick="pmAdd('${esc(r.p.sku)}',1)" class="px-3 py-1 bg-slate-800 rounded-lg">+</button></div>
+        <input id="pm-note-${esc(r.p.sku)}" maxlength="80" value="${esc(notes[r.p.sku] || '')}" oninput="pmNote('${esc(r.p.sku)}',this.value)" placeholder="Nota para este: sin cebolla…" class="w-full mt-1 p-2 rounded-lg bg-slate-950 border border-slate-700 text-amber-200 text-base"></div>`).join('') + `</div>
         <button type="button" onclick="pmSend()" ${sending ? 'disabled' : ''} class="w-full py-3 bg-emerald-500 text-slate-950 font-black rounded-2xl text-xs">${sending ? 'Enviando…' : 'Enviar a la mesera'}</button>`;
     }
     if (h) footer.insertAdjacentHTML('afterbegin', `<div id="pm-cart" class="mb-2">${h}</div>`);
+    const nueva = document.getElementById('pm-list'); if (nueva) nueva.scrollTop = subido;
   }
   window.pmAdd = (sku, d) => {
     const t = getCustomerTable();
     if (!t || !t.sid || t.status === 'free') { showToast('Pide a tu mesera que abra la mesa', 'warning'); return; }
     if (!puedePedir(t)) { showToast('Llama a tu mesera para agregar más', 'warning'); return; }
-    if (cartSid !== t.sid) { cart = {}; note = ''; cartSid = t.sid; }
+    if (cartSid !== t.sid) { cart = {}; notes = {}; cartSid = t.sid; }
     cart[sku] = Math.min(20, (cart[sku] || 0) + d);
-    if (cart[sku] <= 0) delete cart[sku];
+    if (cart[sku] <= 0) { delete cart[sku]; delete notes[sku]; }
     if (d > 0) showToast('Agregado a tu pedido', 'success');
     drawCart();
   };
-  window.pmNote = (v) => { note = v; };
+  window.pmNote = (sku, v) => { notes[sku] = v; };
   window.pmToggle = () => { open = !open; drawCart(); };
   window.pmSend = async () => {
     const t = getCustomerTable();
     if (sending || !t || !cloudDb || (window.__net && !window.__net.online)) { if (!sending) showToast('Sin internet: avisa a tu mesera', 'error'); return; }
-    const items = Object.keys(cart).map(sku => { const p = catalog.find(c => c.sku === sku); return p && { sku, name: p.name, qty: cart[sku] }; }).filter(Boolean);
+    const items = Object.keys(cart).map(sku => { const p = catalog.find(c => c.sku === sku); return p && { sku, name: p.name, qty: cart[sku], note: (notes[sku] || '').trim() }; }).filter(Boolean);
     if (!items.length) return;
-    const req = { id: 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sid: t.sid, st: 'wait', note: note.trim(), items };
+    const req = { id: 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sid: t.sid, st: 'wait', items };
     sending = true; drawCart();
     try {
       await cloudDb.runTransaction(async (tx) => {
@@ -102,7 +108,7 @@
         tx.update(roomRef(), { tables: arr, updatedAt: new Date().toISOString() });
       });
       t.solicitudes = (t.solicitudes || []).filter(s => s.id !== req.id).concat(req);
-      cart = {}; note = ''; open = false;
+      cart = {}; notes = {}; open = false;
       showToast('Pedido enviado. Tu mesera lo va a confirmar', 'success');
     } catch (e) { showToast('No se pudo enviar. Intenta de nuevo o llama a tu mesera', 'error'); }
     sending = false; renderCustomerView();
@@ -118,7 +124,7 @@
     if (staff) tables.forEach(t => { if (t.status !== 'free' && canViewTable(t)) (t.solicitudes || []).forEach(s => { if (s.st === 'wait' && s.sid === t.sid) list.push({ t, s }); }); });
     list.forEach(({ s }) => { if (!seen.has(s.id)) { seen.add(s.id); playUiSound('confirm'); } });
     const html = list.map(({ t, s }) => `<div style="background:#0f172a;border:2px solid #f97316;border-radius:16px;padding:12px;margin-top:8px;color:#fff">
-      <b>${esc(t.name)} quiere pedir</b>${s.items.map(i => `<div style="font-size:14px">${i.qty} × ${esc(i.name)}</div>`).join('')}
+      <b>${esc(t.name)} quiere pedir</b>${s.items.map(i => `<div style="font-size:14px">${i.qty} × ${esc(i.name)}</div>${i.note ? `<div style="color:#fcd34d;font-size:13px;margin-left:12px">📝 ${esc(i.note)}</div>` : ''}`).join('')}
       ${s.note ? `<div style="color:#fcd34d;font-size:13px">Nota: ${esc(s.note)}</div>` : ''}
       <div style="display:flex;gap:8px;margin-top:8px"><button onclick="pmAnswer(${t.id},'${esc(s.id)}',false)" style="flex:1;padding:10px;border-radius:10px;background:#334155;font-weight:800">Rechazar</button>
       <button onclick="pmAnswer(${t.id},'${esc(s.id)}',true)" style="flex:2;padding:10px;border-radius:10px;background:#10b981;color:#022c22;font-weight:800">Aceptar y mandar a cocina</button></div></div>`).join('');
@@ -146,7 +152,7 @@
           if (!it) { it = { sku: p.sku, name: p.name, price: p.price, notes: '', qty: 0, confirmedQty: 0 }; t.items.push(it); }
           const confirmed = getConfirmedQty(it);
           it.qty += r.qty; it.confirmedQty = confirmed + r.qty;
-          kitchen.push({ sku: p.sku, name: p.name, qty: r.qty, notes: s.note || '' });
+          kitchen.push({ sku: p.sku, name: p.name, qty: r.qty, notes: r.note || s.note || '' });
         });
         if (kitchen.length) { t.orderRounds = (t.orderRounds || 0) + 1; t.lastConfirmedAt = new Date().toISOString(); queueKitchenTicket(t, kitchen, 'order', 'Pedido desde la mesa', folio); }
         s.st = kitchen.length ? 'ok' : 'no';
