@@ -300,7 +300,10 @@
     const c = colorDe(el);
     onda(el, r, porTeclado ? r.width / 2 : e.clientX - r.left, porTeclado ? r.height / 2 : e.clientY - r.top, c);
 
+    const entrega = /deliverKitchen/.test(el.getAttribute('onclick') || '');
+    if (entrega) return; // entregar debe responder al instante, sin animaciones encima
     const f = r.width > 220 ? 0.4 : 1;
+    if (r.width * r.height > 40000) return; // tarjetas muy grandes: solo la onda, para no trabar el celular
     el.animate([{ scale: 1 }, { scale: 1 - 0.09 * f, offset: .25 }, { scale: 1 + 0.06 * f, offset: .6 }, { scale: 1 - 0.015 * f, offset: .82 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
 
     if (el.querySelector('.mesa-top')) mesa(el); else icono(el);
@@ -324,4 +327,257 @@
       return res;
     };
   });
+})();
+
+
+// =====================================================================
+// DISEÑO NUEVO: seguimiento animado, barra de cuenta, esqueleto, sonido,
+// confeti, tema suave, cocina, plano y gráficas del dueño
+// =====================================================================
+(function () {
+  const quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esc = (s) => escapeHtmlText(String(s == null ? '' : s));
+  const dinero = (n) => '$' + (Number(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
+
+  // ---- 2. Seguimiento del pedido con pasos que se llenan ----
+  if (typeof window.customerKitchenHtml === 'function') {
+    window.customerKitchenHtml = function (table) {
+      const ks = (table.kitchen || []).filter(k => k.kind !== 'cancel');
+      if (!ks.length) return '';
+      const act = ks.filter(k => k.status !== 'served');
+      const rank = { new: 1, cooking: 2, ready: 3 };
+      const step = act.length ? Math.min.apply(null, act.map(k => rank[k.status] || 1)) : 4;
+      const anyReady = act.some(k => k.status === 'ready');
+      const msgs = {
+        1: '👨‍🍳 Tu pedido ya está en cocina',
+        2: '🔥 Tu pedido se está preparando' + (tableKitchenState(table) === 'cooking' ? customerProgress(table) : ''),
+        3: '🍽️ ¡Tu pedido está listo! Ya te lo llevan',
+        4: '✅ Tu pedido fue entregado. ¡Buen provecho!'
+      };
+      const nombres = ['Enviado', 'Cocinando', 'Listo', 'Entregado'], iconos = ['📨', '🔥', '🍽️', '🎉'];
+      const pasos = nombres.map((n, i) => `<div class="pm-st ${i + 1 < step || step === 4 ? 'done' : (i + 1 === step ? 'now' : '')}"><span class="pm-dot">${i + 1 < step || step === 4 ? '✓' : iconos[i]}</span><em>${n}</em></div>`).join('');
+      return `<div class="pm-track ${step >= 3 ? 'pm-good' : ''}"><p class="pm-track-t">Seguimiento de tu pedido</p>
+        <div class="pm-steps"><b class="pm-line"><i style="width:${Math.round((step - 1) / 3 * 100)}%"></i></b>${pasos}</div>
+        <p class="pm-msg">${msgs[step]}${anyReady && step < 3 ? '<br><span style="color:#6ee7b7">🍽️ Ya hay platillos listos, enseguida te los llevan</span>' : ''}</p></div>`;
+    };
+  }
+
+  // ---- 1 y 7. Cliente: barra "Mi cuenta" y esqueleto de carga ----
+  function barraCuenta() {
+    const footer = document.getElementById('customer-mobile-footer');
+    const vieja = document.getElementById('pm-bar'); if (vieja) vieja.remove();
+    if (!customerLockedMesaCode || !footer) return;
+    const t = getCustomerTable();
+    if (!t || !t.sid || t.status === 'free' || customerSessionGate(t) !== 'ok' || !(t.items || []).length) return;
+    const n = t.items.reduce((s, i) => s + i.qty, 0), total = t.items.reduce((s, i) => s + i.price * i.qty, 0);
+    footer.insertAdjacentHTML('afterbegin', `<button type="button" id="pm-bar" onclick="pmBarIr()"><span><i class="fa-solid fa-receipt"></i>Mi cuenta · ${n} ${n === 1 ? 'platillo' : 'platillos'}</span><b>$${total.toFixed(2)}</b></button>`);
+  }
+  window.pmBarIr = () => { const c = document.getElementById('customer-mobile-content'); if (c) c.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const renderBase = window.renderCustomerView;
+  window.renderCustomerView = function () {
+    const r = renderBase.apply(this, arguments);
+    try {
+      const c = document.getElementById('customer-mobile-content');
+      if (customerLockedMesaCode && c && /Cargando tu mesa/.test(c.textContent) && !c.querySelector('.pm-sk')) c.innerHTML = '<div class="pm-sk"><i></i><i></i><i></i><i></i></div>';
+      barraCuenta();
+    } catch (e) {}
+    return r;
+  };
+
+  // ---- 7. Sonido suave al tocar (solo en el celular del cliente) ----
+  let ctxSon = null, ultimo = 0;
+  document.addEventListener('click', (e) => {
+    if (!customerLockedMesaCode || !e.target.closest || !e.target.closest('button, [onclick]')) return;
+    const ahora = Date.now(); if (ahora - ultimo < 120) return; ultimo = ahora;
+    try {
+      const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      ctxSon = ctxSon || new A(); if (ctxSon.state === 'suspended') ctxSon.resume();
+      const o = ctxSon.createOscillator(), g = ctxSon.createGain(), t = ctxSon.currentTime;
+      o.type = 'sine'; o.frequency.setValueAtTime(760, t); o.frequency.exponentialRampToValueAtTime(1100, t + .05);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.05, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .09);
+      o.connect(g); g.connect(ctxSon.destination); o.start(t); o.stop(t + .1);
+    } catch (err) {}
+  }, true);
+
+  // ---- 7. Confeti al cobrar (mesera/admin) y al despedirse el cliente ----
+  function confeti() {
+    if (quieto) return;
+    const colores = ['#ff5a2c', '#ffa21f', '#10b981', '#38bdf8', '#fde047', '#e879f9'];
+    const capa = document.createElement('div'); capa.className = 'pm-confeti';
+    for (let n = 0; n < 80; n++) {
+      const p = document.createElement('i'); p.style.background = colores[n % colores.length]; capa.appendChild(p);
+      const dx = (Math.random() - .5) * innerWidth * .9, alto = 120 + Math.random() * 260, giro = (Math.random() - .5) * 1080;
+      p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${dx * .6}px,${-alto}px) rotate(${giro * .5}deg)`, opacity: 1, offset: .35 },
+        { transform: `translate(${dx}px,${innerHeight * .7}px) rotate(${giro}deg)`, opacity: 0 }], { duration: 1500 + Math.random() * 1200, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' });
+    }
+    document.body.appendChild(capa); setTimeout(() => capa.remove(), 3000);
+  }
+  if (typeof window.markSalePending === 'function') {
+    const base = window.markSalePending;
+    window.markSalePending = function (id) {
+      const r = base.apply(this, arguments);
+      try { const v = salesHistory.find(x => x && x.id === id); if (v && !customerLockedMesaCode && !v.partial && Date.now() - new Date(v.closedAt).getTime() < 15000) confeti(); } catch (e) {}
+      return r;
+    };
+  }
+  if (typeof window.customerFarewellHtml === 'function') {
+    const base = window.customerFarewellHtml; let ya = '';
+    window.customerFarewellHtml = function (table) {
+      const h = base.apply(this, arguments);
+      if (table && table.sid !== ya) { ya = table.sid; setTimeout(confeti, 400); }
+      return h;
+    };
+  }
+
+  // ---- 3. Tema claro/oscuro con transición suave ----
+  if (typeof window.pargoToggleTheme === 'function') {
+    const base = window.pargoToggleTheme;
+    window.pargoToggleTheme = function () {
+      const h = document.documentElement; h.classList.add('pm-tema');
+      const r = base.apply(this, arguments);
+      try {
+        const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', h.classList.contains('light') ? '#f4efe6' : '#06182a');
+        const b = document.getElementById('theme-toggle'); if (b && b.animate && !quieto) b.animate([{ rotate: '0deg', scale: 1 }, { rotate: '200deg', scale: 1.3 }, { rotate: '360deg', scale: 1 }], { duration: 600, easing: 'ease-in-out' });
+      } catch (e) {}
+      setTimeout(() => h.classList.remove('pm-tema'), 700);
+      return r;
+    };
+  }
+
+  // ---- 4. Cocina: las comandas nuevas (o que cambian de columna) entran con animación ----
+  (function () {
+    const vistas = new Set(); let sembrado = false, timer = null, tablero = null;
+    function revisar() {
+      const b = document.getElementById('kitchen-board'); if (!b || !b.children.length) return;
+      const nuevas = [];
+      b.querySelectorAll('.rounded-2xl.border-2').forEach(c => {
+        const col = Array.prototype.indexOf.call(b.children, c.closest('#kitchen-board > *'));
+        const num = c.querySelector('.text-3xl'), mesa = c.querySelector('.text-xl');
+        const clave = (num ? num.textContent : c.textContent.slice(0, 24)) + '|' + (mesa ? mesa.textContent : '') + '|' + col;
+        if (!vistas.has(clave)) { vistas.add(clave); nuevas.push(c); }
+      });
+      if (sembrado && !quieto) nuevas.forEach(c => c.animate([{ opacity: 0, transform: 'translateY(-22px) scale(.95)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 500, easing: 'cubic-bezier(.2,.9,.3,1.25)' }));
+      sembrado = true;
+    }
+    setInterval(() => {
+      const b = document.getElementById('kitchen-board');
+      if (b && b !== tablero) { tablero = b; new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(revisar, 60); }).observe(b, { childList: true, subtree: true }); revisar(); }
+    }, 800);
+  })();
+
+  // ---- 6. Gráficas del dueño (en el Corte de caja) ----
+  let firma = '';
+  function svgBarras(datos, etiquetaX, resaltar) {
+    const W = 560, H = 170, base = 140, max = Math.max.apply(null, datos.map(d => d.v)) || 1, ancho = W / datos.length;
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">` + datos.map((d, i) => {
+      const alto = Math.max(d.v ? 3 : 0, d.v / max * 110), x = i * ancho + ancho * .16, w = ancho * .68, pico = resaltar && d.v === max && max > 0;
+      return `<rect class="pm-bar" style="animation-delay:${i * 25}ms" x="${x}" y="${base - alto}" width="${w}" height="${alto}" rx="4" fill="${pico ? '#ffa21f' : '#38bdf8'}" opacity="${d.v ? 1 : .25}"/>` +
+        (pico ? `<text x="${x + w / 2}" y="${base - alto - 6}" text-anchor="middle" font-size="12" font-weight="800" fill="#ffa21f">${dinero(d.v)}</text>` : '') +
+        `<text x="${x + w / 2}" y="${base + 16}" text-anchor="middle" font-size="11" fill="#94a3b8">${etiquetaX(d, i)}</text>`;
+    }).join('') + '</svg>';
+  }
+  function pintarGraficas() {
+    const ancla = document.getElementById('top-dishes-box');
+    if (!ancla || customerLockedMesaCode || typeof corteBase !== 'function') return;
+    const tarjeta = ancla.closest('.caja-card'); if (!tarjeta) return;
+    const SH = corteBase();
+    const todasOp = (Array.isArray(tables) ? tables : []).flatMap(t => t.ratings || []);
+    const f = SH.length + '|' + SH.reduce((a, s) => a + (Number(s.total) || 0), 0) + '|' + todasOp.length + '|' + (document.documentElement.classList.contains('light') ? 1 : 0);
+    let caja = document.getElementById('pm-charts');
+    if (caja && f === firma) return;
+    firma = f;
+    if (!caja) { caja = document.createElement('div'); caja.id = 'pm-charts'; caja.className = 'caja-card p-4'; tarjeta.insertAdjacentElement('beforebegin', caja); }
+    if (!SH.length) { caja.innerHTML = '<h4 class="font-extrabold text-white text-sm mb-2">📊 Gráficas</h4><p class="text-xs text-slate-400">Cuando haya ventas en este periodo, aquí verás las horas fuertes, los días y las formas de pago.</p>'; return; }
+
+    // Ventas por hora
+    const horas = Array(24).fill(0); SH.forEach(s => { if (s.closedAt) horas[new Date(s.closedAt).getHours()] += Number(s.total) || 0; });
+    const con = horas.map((v, h) => v ? h : -1).filter(h => h >= 0), desde = Math.min(8, con[0]), hasta = Math.max(21, con[con.length - 1]);
+    const datosH = []; for (let h = desde; h <= hasta; h++) datosH.push({ h, v: horas[h] });
+    const pico = datosH.reduce((a, d) => d.v > a.v ? d : a, datosH[0]);
+    const h12 = h => (h % 12 || 12) + (h < 12 ? 'a' : 'p');
+
+    // Ventas por día
+    const dias = {}; SH.forEach(s => { const k = saleDayKey(s); dias[k] = (dias[k] || 0) + (Number(s.total) || 0); });
+    const llaves = Object.keys(dias).sort().slice(-14);
+    const graficaDias = llaves.length >= 2 ? `<div><h4 class="font-extrabold text-white text-sm mb-1">📅 Ventas por día</h4>${svgBarras(llaves.map(k => ({ k, v: dias[k] })), d => d.k.slice(8) + '/' + d.k.slice(5, 7), true)}</div>` : '';
+
+    // Formas de pago
+    const pagos = {}; SH.forEach(s => { const m = s.method || 'Efectivo'; pagos[m] = (pagos[m] || 0) + (Number(s.total) || 0); });
+    const totalPagos = Object.values(pagos).reduce((a, b) => a + b, 0) || 1, colores = ['#10b981', '#38bdf8', '#ffa21f', '#e879f9', '#fde047'];
+    let acum = 0; const R = 42, C = 2 * Math.PI * R;
+    const arcos = Object.keys(pagos).map((m, i) => { const largo = pagos[m] / totalPagos * C, a = `<circle class="pm-arc" cx="60" cy="60" r="${R}" fill="none" stroke="${colores[i % 5]}" stroke-width="18" stroke-dasharray="${largo} ${C - largo}" stroke-dashoffset="${-acum}" transform="rotate(-90 60 60)"/>`; acum += largo; return a; }).join('');
+    const leyenda = Object.keys(pagos).map((m, i) => `<div class="pm-leg"><b style="background:${colores[i % 5]}"></b>${esc(m)} · ${dinero(pagos[m])} (${Math.round(pagos[m] / totalPagos * 100)}%)</div>`).join('');
+
+    // Opiniones
+    const cuenta = [0, 0, 0, 0, 0, 0]; todasOp.forEach(r => { const k = Math.max(1, Math.min(5, Math.round(Number(r.stars)) || 1)); cuenta[k]++; });
+    const totOp = cuenta.reduce((a, b) => a + b, 0), maxOp = Math.max.apply(null, cuenta) || 1;
+    const opiniones = totOp ? `<div><h4 class="font-extrabold text-white text-sm mb-2">⭐ Calificaciones</h4>${[5, 4, 3, 2, 1].map(n => `<div class="flex items-center gap-2 text-xs mb-1"><span class="w-8 text-amber-400 font-black">${n} ★</span><div class="flex-1 h-3 rounded-full bg-slate-800 overflow-hidden"><div style="width:${cuenta[n] / maxOp * 100}%;height:100%;border-radius:99px;background:${n <= 2 ? '#f43f5e' : n === 3 ? '#f59e0b' : '#10b981'};transition:width .8s"></div></div><span class="w-6 text-right text-slate-300 font-bold">${cuenta[n]}</span></div>`).join('')}</div>` : '';
+
+    caja.innerHTML = `<h4 class="font-extrabold text-white text-sm mb-3">📊 Gráficas del periodo</h4>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div><h4 class="font-extrabold text-white text-sm mb-1">🕐 Ventas por hora</h4>${svgBarras(datosH, d => h12(d.h), true)}
+          <p class="text-[11px] text-slate-400">${pico && pico.v ? 'Hora pico: <b class="text-amber-300">' + h12(pico.h).replace('a', ' am').replace('p', ' pm') + '</b> con ' + dinero(pico.v) : ''}</p></div>
+        ${graficaDias}
+        <div><h4 class="font-extrabold text-white text-sm mb-2">💳 Formas de pago</h4><div class="flex items-center gap-4"><svg viewBox="0 0 120 120" style="width:120px;flex:none">${arcos}<text x="60" y="64" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">${dinero(totalPagos)}</text></svg><div class="space-y-1.5">${leyenda}</div></div></div>
+        ${opiniones}
+      </div>`;
+  }
+  if (typeof window.renderAdminReports === 'function') {
+    const base = window.renderAdminReports;
+    window.renderAdminReports = function () { const r = base.apply(this, arguments); setTimeout(() => { try { pintarGraficas(); } catch (e) { console.warn('graficas', e); } }, 30); return r; };
+  }
+})();
+
+
+
+// =====================================================================
+// ENTREGAR platillos/bebidas: responde al instante y no se pierde el toque
+// =====================================================================
+(function () {
+  if (typeof window.deliverKitchenItem !== 'function') return;
+  const guarda = {};
+  window.deliverKitchenItem = function (tableId, kid, idx) {
+    const t = tables.find(x => x.id === tableId);
+    const k = t && (t.kitchen || []).find(x => x.id === kid);
+    if (!k || !k.items[idx]) return;
+    if (!isDrinkItem(k.items[idx]) && awaitingPickup(k)) { showToast('Primero confirma que recibiste el pedido de cocina', 'warning'); return; }
+    const clave = tableId + '|' + kid + '|' + idx, ahora = Date.now();
+    if (ahora - (guarda[clave] || 0) < 1500) return; // un segundo toque apurado no lo desmarca
+    guarda[clave] = ahora;
+    const it = k.items[idx];
+    it.delivered = !it.delivered; it._ft = ahora;
+    // 1) Se ve marcado YA, antes de volver a dibujar todo
+    try {
+      const b = document.querySelector('button[onclick="deliverKitchenItem(' + tableId + ",'" + kid + "'," + idx + ')"]');
+      if (b) {
+        const on = !!it.delivered, cuadro = b.firstElementChild;
+        b.classList.toggle('bg-emerald-500/20', on); b.classList.toggle('border-emerald-500/50', on); b.classList.toggle('text-emerald-200', on);
+        if (cuadro) { cuadro.classList.toggle('bg-emerald-500', on); cuadro.classList.toggle('text-slate-950', on); cuadro.classList.toggle('text-transparent', !on); }
+      }
+    } catch (e) {}
+    playUiSound('confirm');
+    // 2) Lo pesado (redibujar y guardar) va un instante después
+    requestAnimationFrame(() => setTimeout(() => {
+      finishKitchenIfDelivered(k);
+      quickRenderWaiter();
+      try { renderAdminLiveMonitor(); } catch (e) {}
+      scheduleSaveRefresh();
+    }, 0));
+  };
+
+  // Si la pantalla se redibuja justo entre que el dedo baja y sube, el clic se perdía: aquí se rescata
+  let pend = null;
+  const reg = /deliverKitchenItem\((\d+),'([^']+)',(\d+)\)/;
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('button[onclick*="deliverKitchenItem"]');
+    const m = b && reg.exec(b.getAttribute('onclick'));
+    pend = m ? { a: [Number(m[1]), m[2], Number(m[3])], x: e.clientX, y: e.clientY, t: Date.now(), click: false } : null;
+  }, true);
+  document.addEventListener('click', () => { if (pend) pend.click = true; }, true);
+  document.addEventListener('pointercancel', () => { pend = null; }, true);
+  document.addEventListener('pointerup', (e) => {
+    const p = pend; if (!p) return;
+    if (Date.now() - p.t > 800 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) { pend = null; return; }
+    setTimeout(() => { if (!p.click) window.deliverKitchenItem.apply(null, p.a); if (pend === p) pend = null; }, 80);
+  }, true);
 })();

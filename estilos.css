@@ -545,3 +545,92 @@ button:not(:disabled):active { scale: .94; translate: 0 0; }
 @keyframes btn-latido { 50% { scale: 1.03; box-shadow: 0 0 0 6px rgba(16,185,129,.22); } }
 
 @media (prefers-reduced-motion: reduce) { button, button i, #pm-more { animation: none !important; transition: none !important; } }
+/* =====================================================================
+   DISEÑO NUEVO · cliente, seguimiento, tema, cocina, plano, gráficas
+   ===================================================================== */
+
+/* ---- 1. Cliente: menú con fotos grandes y tarjetas más vistosas ---- */
+#customer-mobile-content .cv-hero {
+  margin: 2px 0 6px; padding: 16px 12px 12px; border-radius: 22px; border: 1px solid var(--linea);
+  background: radial-gradient(120% 140% at 50% -30%, rgba(255,162,31,.28), transparent 60%), linear-gradient(180deg, var(--hondo), var(--abismo));
+}
+#customer-mobile-content .cv-dish {
+  border-radius: 22px; border: 1px solid var(--linea); background: linear-gradient(180deg, var(--hondo), var(--abismo)) !important;
+  box-shadow: 0 10px 24px rgba(0,0,0,.35); transition: transform .18s ease, box-shadow .18s ease;
+}
+#customer-mobile-content .cv-dish:active { transform: scale(.97); }
+#customer-mobile-content .cv-dish .dish-frame { aspect-ratio: 4 / 3; }
+#customer-mobile-content .cv-dish .dish-frame::after { content: ""; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(180deg, transparent, rgba(6,24,42,.85)); pointer-events: none; }
+#customer-mobile-content .cv-dish .dish-frame > * { z-index: 1; }
+#customer-mobile-content .cv-dish > .p-2\.5 { padding: 11px 12px 12px; }
+#customer-mobile-content .cv-dish .text-xs.font-bold { font-family: Archivo, Inter, sans-serif; font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
+#customer-mobile-content .cv-dish .text-emerald-400.text-sm { font-family: Archivo, Inter, sans-serif; font-size: 18px; font-weight: 900; color: var(--sol) !important; }
+
+/* Barra fija "Mi cuenta" */
+#pm-bar { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; padding: 11px 16px; border-radius: 16px;
+  background: linear-gradient(90deg, var(--medio), var(--hondo)); border: 1px solid var(--linea); color: var(--espuma); font-weight: 700; font-size: 13px; }
+#pm-bar b { font-family: Archivo, Inter, sans-serif; font-size: 20px; font-weight: 900; color: var(--sol); }
+#pm-bar span i { margin-right: 6px; color: var(--sol); }
+
+/* Esqueleto mientras carga la mesa */
+.pm-sk { display: grid; gap: 12px; padding: 8px 0; }
+.pm-sk i { display: block; border-radius: 18px; background: linear-gradient(100deg, var(--hondo) 30%, var(--medio) 50%, var(--hondo) 70%) 0 0 / 220% 100%; animation: pmShimmer 1.2s linear infinite; }
+.pm-sk i:nth-child(1) { height: 92px; } .pm-sk i:nth-child(2) { height: 64px; } .pm-sk i:nth-child(3) { height: 64px; } .pm-sk i:nth-child(4) { height: 48px; width: 60%; }
+@keyframes pmShimmer { to { background-position: -220% 0; } }
+
+/* ---- 2. Seguimiento animado del pedido ---- */
+.pm-track { border: 1px solid var(--linea); border-radius: 18px; padding: 12px 10px 10px; background: linear-gradient(180deg, var(--hondo), var(--abismo)); }
+.pm-track-t { margin: 0 0 10px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--bruma); }
+.pm-steps { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; }
+.pm-line { position: absolute; left: 12.5%; right: 12.5%; top: 17px; height: 4px; border-radius: 4px; background: var(--medio); overflow: hidden; }
+.pm-line i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--coral), var(--sol)); transition: width 1s cubic-bezier(.2,.8,.2,1); }
+.pm-good .pm-line i { background: linear-gradient(90deg, #10b981, #6ee7b7); }
+.pm-st { position: relative; z-index: 1; }
+.pm-dot { width: 36px; height: 36px; margin: 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 17px; background: var(--abismo); border: 3px solid var(--medio); filter: grayscale(1); opacity: .65; transition: all .4s; }
+.pm-st.done .pm-dot { background: var(--coral); border-color: var(--coral); color: #fff; font-weight: 900; filter: none; opacity: 1; }
+.pm-good .pm-st.done .pm-dot { background: #10b981; border-color: #10b981; }
+.pm-st.now .pm-dot { filter: none; opacity: 1; border-color: var(--sol); animation: pmNow 1.5s ease-in-out infinite; }
+.pm-good .pm-st.now .pm-dot { border-color: #6ee7b7; }
+.pm-st em { display: block; margin-top: 5px; font-style: normal; font-size: 10px; font-weight: 800; color: #5f86a8; }
+.pm-st.done em, .pm-st.now em { color: var(--espuma); }
+.pm-msg { margin: 10px 0 0; text-align: center; font-size: 12px; font-weight: 700; color: var(--espuma); }
+@keyframes pmNow { 0%,100% { box-shadow: 0 0 0 0 rgba(255,162,31,.5); } 50% { box-shadow: 0 0 0 9px rgba(255,162,31,0); } }
+.cust-mini-kitchen .pm-dot { width: 22px; height: 22px; font-size: 11px; border-width: 2px; }
+.cust-mini-kitchen .pm-line { top: 10px; height: 3px; } .cust-mini-kitchen .pm-st em { font-size: 8px; } .cust-mini-kitchen .pm-msg { font-size: 9px; margin-top: 5px; }
+.cust-mini-kitchen .pm-track { padding: 7px 6px; } .cust-mini-kitchen .pm-track-t { display: none; }
+
+/* ---- 3. Cambio de tema suave ---- */
+html.pm-tema { transition: filter .55s ease, background-color .55s ease; }
+#theme-toggle { transition: transform .3s ease, box-shadow .3s ease; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+
+/* ---- 4. Cocina ---- */
+#kitchen-board .rounded-2xl.border-2 { transition: transform .2s ease; }
+#kitchen-board .rounded-2xl.border-2 .text-3xl { font-family: Archivo, Inter, sans-serif; font-weight: 900; text-shadow: 0 0 18px rgba(251,191,36,.45); }
+#kitchen-board .k-sembar { height: 10px; }
+#kitchen-board .k-sem-red .k-sembar > i { animation: kBar 1s ease-in-out infinite alternate; }
+@keyframes kBar { to { filter: brightness(1.4); } }
+
+/* ---- 5. Plano del salón ---- */
+.fp-t { border-radius: 50% !important; background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.14), transparent 55%), radial-gradient(circle, rgba(6,24,42,.85), rgba(6,24,42,.55)) !important;
+  box-shadow: inset 0 0 0 4px rgba(6,24,42,.6), 0 12px 26px rgba(0,0,0,.4), 0 0 18px -4px currentColor; transition: transform .2s ease, box-shadow .2s ease; }
+.fp-t:hover { transform: translateY(-3px) scale(1.04); }
+.fp-t .ch { opacity: .8; border-radius: 6px; width: 22px; height: 9px; }
+.fp-t .ic { animation: fpIc 1.6s ease-in-out infinite; font-size: 18px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+@keyframes fpIc { 0%,100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-14deg) scale(1.15); } 75% { transform: rotate(14deg) scale(1.15); } }
+.fp-occ { animation: fpBreath 3.5s ease-in-out infinite; }
+@keyframes fpBreath { 50% { box-shadow: inset 0 0 0 4px rgba(6,24,42,.6), 0 12px 26px rgba(0,0,0,.4), 0 0 28px 2px rgba(245,158,11,.55); } }
+.fp-pay::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 2px dashed rgba(168,85,247,.8); animation: fpSpin 9s linear infinite; pointer-events: none; }
+@keyframes fpSpin { to { transform: rotate(360deg); } }
+
+/* ---- 6. Gráficas del dueño ---- */
+#pm-charts h4 { font-family: Archivo, Inter, sans-serif; }
+#pm-charts .pm-bar { transform-origin: bottom; animation: pmGrow .7s cubic-bezier(.2,.8,.2,1) both; }
+#pm-charts .pm-arc { transition: stroke-dasharray .8s ease; }
+@keyframes pmGrow { from { transform: scaleY(0); } }
+#pm-charts .pm-leg { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #cbd5e1; }
+#pm-charts .pm-leg b { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+/* ---- 7. Detalles ---- */
+.pm-confeti { position: fixed; inset: 0; pointer-events: none; z-index: 2147483001; overflow: hidden; }
+.pm-confeti i { position: absolute; top: 38%; left: 50%; width: 9px; height: 14px; border-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { .pm-st.now .pm-dot, .fp-t .ic, .fp-occ, .fp-pay::after, .pm-sk i { animation: none !important; } }
