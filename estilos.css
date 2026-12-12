@@ -634,3 +634,55 @@ html.pm-tema { transition: filter .55s ease, background-color .55s ease; }
 .pm-confeti { position: fixed; inset: 0; pointer-events: none; z-index: 2147483001; overflow: hidden; }
 .pm-confeti i { position: absolute; top: 38%; left: 50%; width: 9px; height: 14px; border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) { .pm-st.now .pm-dot, .fp-t .ic, .fp-occ, .fp-pay::after, .pm-sk i { animation: none !important; } }
+
+/* =====================================================================
+   MONITOR EN VIVO (admin): gente en las mesas, meseros y cocina
+   ===================================================================== */
+.fp-ppl { position: absolute; inset: 0; pointer-events: none; }
+.fp-p { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 16px;
+  border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3, transparent 60%), var(--medio); border: 2px solid currentColor; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+.fp-p.pop { animation: fpPop .6s cubic-bezier(.2,1.4,.4,1) both; animation-delay: var(--d, 0ms); }
+@keyframes fpPop { 0% { transform: translateY(-34px) scale(0); opacity: 0; } 60% { opacity: 1; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+.fp-pay .fp-p, .fp-occ .fp-p { animation: fpIdle 4.5s ease-in-out infinite; animation-delay: calc(var(--d, 0ms) * 3); }
+.fp-p.pop { animation: fpPop .6s cubic-bezier(.2,1.4,.4,1) both; animation-delay: var(--d, 0ms); }
+@keyframes fpIdle { 0%,100% { translate: 0 0; } 50% { translate: 0 -2px; } }
+.fp-w { position: absolute; left: -10px; top: -10px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; border: 2px solid var(--sol); background: var(--abismo); box-shadow: 0 3px 8px rgba(0,0,0,.5); z-index: 2; }
+.fp-w img, .fp-w span { width: 100% !important; height: 100% !important; object-fit: cover; }
+.fp-flash::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid currentColor; animation: fpFlash 1.3s ease-out 2; pointer-events: none; }
+@keyframes fpFlash { from { transform: scale(.85); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+
+#pm-live { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
+@media (min-width: 1024px) { #pm-live { grid-template-columns: 1fr 1fr; } }
+.pm-box { border: 1px solid #1e293b; border-radius: 20px; padding: 14px; background: linear-gradient(160deg, rgba(15,23,42,.9), rgba(6,24,42,.95)); }
+.pm-box h3 { font-family: Archivo, Inter, sans-serif; font-size: 16px; font-weight: 800; color: #fff; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.pm-box h3 small { margin-left: auto; font-size: 11px; font-weight: 700; color: #64748b; }
+.pm-mes { display: flex; gap: 10px; align-items: center; padding: 9px; border-radius: 14px; background: rgba(2,6,23,.55); border: 1px solid #1e293b; margin-bottom: 8px; }
+.pm-mes .pm-av { position: relative; width: 44px; height: 44px; flex: none; border-radius: 50%; border: 2px solid #334155; overflow: visible; }
+.pm-mes .pm-av > img, .pm-mes .pm-av > span { width: 100% !important; height: 100% !important; border-radius: 50%; object-fit: cover; }
+.pm-mes.on .pm-av { border-color: #10b981; animation: pmLat 2.2s ease-in-out infinite; }
+.pm-mes.alerta .pm-av { border-color: #ffa21f; animation: pmLat 1s ease-in-out infinite; }
+@keyframes pmLat { 50% { box-shadow: 0 0 0 6px rgba(16,185,129,.18); } }
+.pm-mes b { color: #fff; font-size: 13px; } .pm-mes .st { font-size: 11px; font-weight: 700; color: #94a3b8; }
+.pm-mes.alerta .st { color: #fbbf24; } .pm-mes.on .st { color: #6ee7b7; }
+.pm-chip { display: inline-block; margin: 3px 4px 0 0; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; background: #12304f; color: #cbd5e1; border: 1px solid #1e4a78; }
+.pm-cnt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.pm-cnt div { text-align: center; padding: 8px 4px; border-radius: 14px; background: rgba(2,6,23,.55); border: 1px solid #1e293b; }
+.pm-cnt strong { display: block; font-family: Archivo, Inter, sans-serif; font-size: 24px; font-weight: 900; line-height: 1; }
+.pm-cnt span { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #94a3b8; }
+.pm-cnt .n strong { color: #fbbf24; } .pm-cnt .c strong { color: #fb923c; } .pm-cnt .l strong { color: #34d399; }
+.pm-tk { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(2,6,23,.55); border: 1px solid #1e293b; margin-bottom: 6px; font-size: 12px; color: #e2e8f0; }
+.pm-tk .fl { font-size: 20px; flex: none; }
+.pm-tk.c .fl { animation: pmFuego .8s ease-in-out infinite alternate; }
+.pm-tk.l .fl { animation: fpIc 1.4s ease-in-out infinite; }
+@keyframes pmFuego { from { transform: scale(.9) rotate(-6deg); } to { transform: scale(1.2) rotate(6deg); } }
+.pm-tk .bar { height: 6px; border-radius: 6px; background: #1e293b; overflow: hidden; margin-top: 4px; }
+.pm-tk .bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #fb923c, #fde047); transition: width .8s ease; }
+.pm-tk.l .bar i { background: linear-gradient(90deg, #10b981, #6ee7b7); }
+.pm-tk .min { margin-left: auto; font-weight: 900; white-space: nowrap; }
+.pm-vacio { text-align: center; padding: 14px; font-size: 12px; color: #64748b; }
+@media (prefers-reduced-motion: reduce) { .fp-p, .pm-tk .fl, .pm-mes .pm-av, .fp-flash::before { animation: none !important; } }
+
+/* Ajuste: más espacio entre mesas, gente más chica y mesero dentro de la mesa */
+.fp-grid { gap: 40px 36px !important; padding: 26px 18px 18px !important; }
+.fp-p { width: 22px; height: 22px; margin: -11px 0 0 -11px; font-size: 13px; }
+.fp-w { left: 50%; top: auto; bottom: 5px; margin-left: -11px; width: 22px; height: 22px; }

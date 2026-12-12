@@ -581,3 +581,95 @@
     setTimeout(() => { if (!p.click) window.deliverKitchenItem.apply(null, p.a); if (pend === p) pend = null; }, 80);
   }, true);
 })();
+
+
+// =====================================================================
+// MONITOR EN VIVO (admin): gente en las mesas, meseros y cocina
+// =====================================================================
+(function () {
+  if (typeof window.renderFloorPlan !== 'function') return;
+  const esc = (s) => escapeHtmlText(String(s == null ? '' : s));
+  const money = (n) => '$' + (Number(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
+  const CARAS = ['🧑', '👩', '👨', '🧔', '👧', '👦', '👵', '🧓'];
+  const prev = {}; let sembrado = false;
+
+  // 1) Las personas aparecen sentadas en la mesa (con animación al llegar)
+  function decorar() {
+    const fp = document.getElementById('admin-floor'); if (!fp) return;
+    fp.querySelectorAll('.fp-t').forEach(tile => {
+      const m = /focusMonCard\((\d+)\)/.exec(tile.getAttribute('onclick') || ''); if (!m) return;
+      const t = tables.find(x => x.id === Number(m[1])); if (!t) return;
+      const ocupada = t.status !== 'free', n = ocupada ? Math.min(8, Math.max(1, Number(t.guests) || 2)) : 0;
+      const antes = prev[t.id], sig = t.status + '|' + n + '|' + (t.waiter || '') + '|' + (t.calling ? 1 : 0);
+      const cambio = sembrado && antes && antes.sig !== sig;
+      const desde = !antes || antes.st === 'free' ? 0 : antes.n; // solo "entran" los que no estaban
+      if (ocupada) {
+        tile.querySelectorAll('.ch').forEach(c => c.remove());
+        let gente = '';
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * 2 * Math.PI - Math.PI / 2, x = 50 + 57 * Math.cos(a), y = 50 + 57 * Math.sin(a);
+          const nuevo = sembrado && cambio && i >= desde;
+          gente += `<i class="fp-p${nuevo ? ' pop' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--d:${(i - desde) * 140}ms">${CARAS[(t.id * 3 + i) % CARAS.length]}</i>`;
+        }
+        tile.insertAdjacentHTML('afterbegin', `<span class="fp-ppl">${gente}</span>`);
+        if (t.waiter && typeof staffAvatarHtml === 'function') tile.insertAdjacentHTML('beforeend', `<span class="fp-w" title="${esc(t.waiter)}">${staffAvatarHtml(t.waiter, 26, true)}</span>`);
+      }
+      if (cambio && !(antes.st === t.status && antes.n === n && antes.waiter === (t.waiter || ''))) tile.classList.add('fp-flash');
+      prev[t.id] = { sig, st: t.status, n, waiter: t.waiter || '' };
+    });
+    sembrado = true;
+  }
+
+  // 2) Meseros y cocina en vivo, debajo del plano
+  function vivo() {
+    const fp = document.getElementById('admin-floor'); if (!fp) return;
+    let box = document.getElementById('pm-live');
+    if (!box) { box = document.createElement('div'); box.id = 'pm-live'; fp.insertAdjacentElement('afterend', box); }
+    const hoy = localDayKey();
+    const ventasHoy = {}; (salesHistory || []).forEach(s => { if (s && s.closedAt && saleDayKey(s) === hoy) ventasHoy[s.waiter] = (ventasHoy[s.waiter] || 0) + (Number(s.total) || 0); });
+
+    // Meseros
+    const nombres = new Set((staff || []).filter(s => /mes[eé]r/i.test(s.role || '')).map(s => s.name));
+    tables.forEach(t => { if (t.waiter && t.status !== 'free' && t.waiter !== 'Para llevar') nombres.add(t.waiter); });
+    const meseros = Array.from(nombres).map(nom => {
+      const mias = tables.filter(t => t.waiter === nom && t.status !== 'free');
+      const listos = mias.filter(t => (t.kitchen || []).some(k => k.status === 'ready' && !k.receivedAt && k.kind !== 'cancel'));
+      const llaman = mias.filter(t => t.calling), cobrar = mias.filter(t => t.status === 'paying');
+      const pideDesdeMesa = mias.filter(t => (t.solicitudes || []).some(x => x.st === 'wait' && x.sid === t.sid));
+      let est = mias.length ? '☕ Atendiendo ' + mias.length + (mias.length === 1 ? ' mesa' : ' mesas') : '😌 Sin mesas por ahora', cls = mias.length ? 'on' : '';
+      if (mias.some(t => tableKitchenState(t) === 'cooking')) est = '👨‍🍳 Esperando a cocina';
+      if (cobrar.length) { est = '💳 Cobrando ' + cobrar.map(t => t.name).join(', '); cls = 'alerta'; }
+      if (pideDesdeMesa.length) { est = '📲 Pedido nuevo de ' + pideDesdeMesa[0].name; cls = 'alerta'; }
+      if (llaman.length) { est = '🙋 La llaman en ' + llaman.map(t => t.name).join(', '); cls = 'alerta'; }
+      if (listos.length) { est = '🍽️ Debe recoger en cocina: ' + listos.map(t => t.name).join(', '); cls = 'alerta'; }
+      const chips = mias.map(t => `<span class="pm-chip">${esc(t.name)} · ${money(t.items.reduce((s, i) => s + i.price * i.qty, 0))}</span>`).join('');
+      return `<div class="pm-mes ${cls}"><div class="pm-av">${typeof staffAvatarHtml === 'function' ? staffAvatarHtml(nom, 44, true) : ''}</div>
+        <div class="min-w-0 flex-1"><b>${esc(nom)}</b> <span class="pm-chip" style="margin:0 0 0 4px">Hoy ${money(ventasHoy[nom])}</span><div class="st">${est}</div><div>${chips}</div></div></div>`;
+    }).join('');
+
+    // Cocina
+    const tks = (typeof allKitchenTickets === 'function' ? allKitchenTickets() : []).filter(x => kitchenNeedsTicket(x.k) && !x.k.receivedAt && x.k.kind !== 'cancel');
+    const por = st => tks.filter(x => x.k.status === st).length;
+    const lista = tks.slice(0, 5).map(({ t, k }) => {
+      const fl = foodItemsOf(k), dn = kitchenDoneCount(k), pct = k.status === 'ready' ? 100 : (fl.length ? Math.round(dn / fl.length * 100) : 0);
+      const min = kitchenElapsedMin(k.at), cls = k.status === 'ready' ? 'l' : (k.status === 'cooking' ? 'c' : 'n');
+      return `<div class="pm-tk ${cls}"><span class="fl">${cls === 'l' ? '🍽️' : cls === 'c' ? '🔥' : '🆕'}</span>
+        <div style="flex:1;min-width:0"><b>${kitchenNumLabel(k.n)} · ${esc(t.name)}</b><div class="bar"><i style="width:${pct}%"></i></div></div>
+        <span class="min" style="color:${min >= 20 ? '#fb7185' : min >= 12 ? '#fbbf24' : '#94a3b8'}">${min} min</span></div>`;
+    }).join('');
+
+    box.innerHTML = `<div class="pm-box"><h3>🧑‍🍳 Meseros en vivo <small>${meseros ? 'se actualiza solo' : ''}</small></h3>${meseros || '<p class="pm-vacio">Aún no hay meseros registrados.</p>'}</div>
+      <div class="pm-box"><h3>🔥 Cocina en vivo <small>${tks.length} por atender</small></h3>
+        <div class="pm-cnt"><div class="n"><strong>${por('new')}</strong><span>Nuevos</span></div><div class="c"><strong>${por('cooking')}</strong><span>Cocinando</span></div><div class="l"><strong>${por('ready')}</strong><span>Listos</span></div></div>
+        ${lista || '<p class="pm-vacio">La cocina está libre 🎉</p>'}${tks.length > 5 ? `<p class="pm-vacio">y ${tks.length - 5} más…</p>` : ''}</div>`;
+  }
+
+  const base = window.renderFloorPlan;
+  window.renderFloorPlan = function () {
+    const r = base.apply(this, arguments);
+    try { decorar(); vivo(); } catch (e) { console.warn('monitor en vivo', e); }
+    return r;
+  };
+  // Los minutos y el avance se refrescan solos aunque nadie toque nada
+  setInterval(() => { try { const fp = document.getElementById('admin-floor'); if (fp && fp.offsetParent) vivo(); } catch (e) {} }, 15000);
+})();
