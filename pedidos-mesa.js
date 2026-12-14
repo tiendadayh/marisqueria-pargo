@@ -3,6 +3,10 @@
   const esc = (s) => escapeHtmlText(String(s == null ? '' : s));
   const roomRef = () => cloudDb.collection('gastropos_rooms').doc(FIRESTORE_ROOM_DOC);
   let cart = {}, cartSid = '', notes = {}, open = false, sending = false;
+  // El pedido sin enviar se guarda en el teléfono para que no se borre al actualizar
+  const CART_KEY = 'pargo_cart_mesa';
+  try { const g = JSON.parse(localStorage.getItem(CART_KEY) || 'null'); if (g) { cart = g.cart || {}; notes = g.notes || {}; cartSid = g.sid || ''; } } catch (e) {}
+  const guardar = () => { try { localStorage.setItem(CART_KEY, JSON.stringify({ sid: cartSid, cart, notes })); } catch (e) {} };
 
   // El primer pedido es libre; para agregar más, la mesera tiene que activarlo
   const abierto = (t) => !!(t.abrirMas && t.abrirMas.sid === t.sid && t.abrirMas.on);
@@ -83,10 +87,11 @@
     if (cartSid !== t.sid) { cart = {}; notes = {}; cartSid = t.sid; }
     cart[sku] = Math.min(20, (cart[sku] || 0) + d);
     if (cart[sku] <= 0) { delete cart[sku]; delete notes[sku]; }
+    guardar();
     if (d > 0) showToast('Agregado a tu pedido', 'success');
     drawCart();
   };
-  window.pmNote = (sku, v) => { notes[sku] = v; };
+  window.pmNote = (sku, v) => { notes[sku] = v; guardar(); };
   window.pmToggle = () => { open = !open; drawCart(); };
   window.pmSend = async () => {
     const t = getCustomerTable();
@@ -108,7 +113,7 @@
         tx.update(roomRef(), { tables: arr, updatedAt: new Date().toISOString() });
       });
       t.solicitudes = (t.solicitudes || []).filter(s => s.id !== req.id).concat(req);
-      cart = {}; notes = {}; open = false;
+      cart = {}; notes = {}; open = false; guardar();
       showToast('Pedido enviado. Tu mesera lo va a confirmar', 'success');
     } catch (e) { showToast('No se pudo enviar. Intenta de nuevo o llama a tu mesera', 'error'); }
     sending = false; renderCustomerView();
@@ -536,17 +541,17 @@
 // =====================================================================
 (function () {
   if (typeof window.deliverKitchenItem !== 'function') return;
-  const guarda = {};
+  
   window.deliverKitchenItem = function (tableId, kid, idx) {
     const t = tables.find(x => x.id === tableId);
     const k = t && (t.kitchen || []).find(x => x.id === kid);
     if (!k || !k.items[idx]) return;
     if (!isDrinkItem(k.items[idx]) && awaitingPickup(k)) { showToast('Primero confirma que recibiste el pedido de cocina', 'warning'); return; }
-    const clave = tableId + '|' + kid + '|' + idx, ahora = Date.now();
-    if (ahora - (guarda[clave] || 0) < 1500) return; // un segundo toque apurado no lo desmarca
-    guarda[clave] = ahora;
+    const ahora = Date.now();
+    if (k.items[idx].delivered) return; // tocar solo marca; para corregir está "Deshacer"
+    
     const it = k.items[idx];
-    it.delivered = !it.delivered; it._ft = ahora;
+    it.delivered = true; it._ft = Math.max(ahora, (it._ft || 0) + 1);
     // 1) Se ve marcado YA, antes de volver a dibujar todo
     try {
       const b = document.querySelector('button[onclick="deliverKitchenItem(' + tableId + ",'" + kid + "'," + idx + ')"]');

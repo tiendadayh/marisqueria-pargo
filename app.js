@@ -611,7 +611,7 @@
             k.status = status;
             if (status === 'cooking') k.startedAt = now;
             if (status === 'ready') {
-                k.readyAt = now; if (!k.startedAt) k.startedAt = now; foodItemsOf(k).forEach(i => { i.done = true; i._ft = Date.now(); });
+                k.readyAt = now; if (!k.startedAt) k.startedAt = now; foodItemsOf(k).forEach(i => { i.done = true; i._ft = Math.max(Date.now(), (i._ft || 0) + 1); });
                 if (k.kind !== 'cancel' && !k.drinksOnly) {
                     const m = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 6000) / 10);
                     if (!Array.isArray(storeConfig.prepLog)) storeConfig.prepLog = [];
@@ -619,7 +619,7 @@
                     if (storeConfig.prepLog.length > 500) storeConfig.prepLog = storeConfig.prepLog.slice(-500);
                 }
             }
-            if (status === 'served') { k.servedAt = now; if (k.kind !== 'cancel') (k.items || []).forEach(i => { i.delivered = true; i._ft = Date.now(); }); }
+            if (status === 'served') { k.servedAt = now; if (k.kind !== 'cancel') (k.items || []).forEach(i => { i.delivered = true; i._ft = Math.max(Date.now(), (i._ft || 0) + 1); }); }
             saveData();
             refreshAllTableViews();
             playUiSound(status === 'ready' ? 'confirm' : 'tick');
@@ -632,7 +632,7 @@
             const t = tables.find(x => x.id === tableId);
             const k = t && (t.kitchen || []).find(x => x.id === kid);
             if (!k || !k.items[idx] || k.status !== 'cooking') return;
-            k.items[idx].done = !k.items[idx].done; k.items[idx]._ft = Date.now();
+            k.items[idx].done = !k.items[idx].done; k.items[idx]._ft = Math.max(Date.now(), (k.items[idx]._ft || 0) + 1);
             saveData();
             refreshAllTableViews();
             playUiSound('tick');
@@ -679,11 +679,21 @@
             window.__delivGuard = window.__delivGuard || {};
             if (_now - (window.__delivGuard[_gk] || 0) < 700) return;
             window.__delivGuard[_gk] = _now;
-            k.items[idx].delivered = !k.items[idx].delivered; k.items[idx]._ft = Date.now();
+            k.items[idx].delivered = !k.items[idx].delivered; k.items[idx]._ft = Math.max(Date.now(), (k.items[idx]._ft || 0) + 1);
             finishKitchenIfDelivered(k);
             quickRenderWaiter();
             try { renderAdminLiveMonitor(); } catch (e) {}
             scheduleSaveRefresh();
+            playUiSound('confirm');
+        }
+        function undoKitchenDelivery(tableId, kid, idx) {
+            const t = tables.find(x => x.id === tableId);
+            const k = t && (t.kitchen || []).find(x => x.id === kid);
+            const i = k && k.items[idx];
+            if (!i || !i.delivered) return;
+            i.delivered = false; i._ft = Math.max(Date.now(), (i._ft || 0) + 1);
+            saveData();
+            refreshAllTableViews();
             playUiSound('confirm');
         }
         function deliverKitchenAll(tableId, kid) {
@@ -691,7 +701,7 @@
             const k = t && (t.kitchen || []).find(x => x.id === kid);
             if (!k) return;
             if (awaitingPickup(k)) { showToast('Primero confirma que recibiste el pedido de cocina', 'warning'); return; }
-            (k.items || []).forEach(i => { i.delivered = true; i._ft = Date.now(); });
+            (k.items || []).forEach(i => { i.delivered = true; i._ft = Math.max(Date.now(), (i._ft || 0) + 1); });
             finishKitchenIfDelivered(k);
             saveData();
             refreshAllTableViews();
@@ -971,11 +981,11 @@
                 const rows = (k.items || []).map((i, idx) => {
                     const can = i.delivered || isDrinkItem(i) || (!wait && (i.done || k.status === 'ready'));
                     const hecho = !i.delivered && !isDrinkItem(i) && !wait && (i.done || k.status === 'ready');
-                    return `
-                    <button type="button" ${can ? `onclick="deliverKitchenItem(${table.id},'${k.id}',${idx})"` : 'disabled'} class="w-full flex items-center gap-2 text-left px-2 py-1.5 rounded-lg border ${i.delivered ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200' : (can ? 'bg-slate-950/60 border-slate-700 text-slate-200' : 'bg-slate-950/30 border-slate-800 text-slate-500 cursor-not-allowed')}">
+                    return `<div class="flex gap-1">
+                    <button type="button" ${can ? `onclick="deliverKitchenItem(${table.id},'${k.id}',${idx})"` : 'disabled'} class="flex-1 min-w-0 flex items-center gap-2 text-left px-2 py-1.5 rounded-lg border ${i.delivered ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200' : (can ? 'bg-slate-950/60 border-slate-700 text-slate-200' : 'bg-slate-950/30 border-slate-800 text-slate-500 cursor-not-allowed')}">
                         <span class="w-6 h-6 rounded-md shrink-0 flex items-center justify-center text-xs font-black ${i.delivered ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-transparent border border-slate-600'}">✓</span>
                         <span class="text-xs font-bold">${i.qty}× ${dishBadge(i.num)}${escapeHtmlText(i.name)}${i.notes ? ` <span class="text-amber-300 italic">📝 ${escapeHtmlText(i.notes)}</span>` : ''}${isDrinkItem(i) && !i.delivered ? ' <span class="text-cyan-300">🍺 llévala ya</span>' : ''}${i.delivered ? ' · entregado' : (hecho ? ' <span class="text-emerald-300">· ✅ listo en cocina, llévalo</span>' : (!can ? (k.status === 'ready' ? ' · confirma que lo recibiste' : ' · 🔥 en preparación') : ''))}</span>
-                    </button>`; }).join('');
+                    </button>${i.delivered ? `<button type="button" onclick="undoKitchenDelivery(${table.id},'${k.id}',${idx})" class="shrink-0 px-2 rounded-lg border border-slate-600 text-slate-300 text-[10px] font-bold">↩ Deshacer</button>` : ''}</div>`; }).join('');
                 return `<div class="border rounded-xl p-2.5 space-y-1.5 ${l[1]}">
                     <p class="text-xs font-extrabold"><i class="fa-solid fa-fire-burner mr-1.5"></i>${k.drinksOnly ? 'Bebidas · listas para llevar 🍺' : `Cocina ${kitchenNumLabel(k.n)} · ${l[0]}${prog}`}</p>
                     ${wait && k.status === 'ready' ? `<button type="button" onclick="confirmKitchenPickup(${table.id},'${k.id}')" class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg text-sm">🤝 YA RECIBÍ EL PEDIDO DE COCINA</button>` : ''}
