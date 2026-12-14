@@ -651,7 +651,7 @@ html.pm-tema { transition: filter .55s ease, background-color .55s ease; }
 .fp-flash::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid currentColor; animation: fpFlash 1.3s ease-out 2; pointer-events: none; }
 @keyframes fpFlash { from { transform: scale(.85); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
 
-#pm-live { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 14px; }
+#pm-live { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 0 0 14px; }
 @media (min-width: 1024px) { #pm-live { grid-template-columns: 1fr 1fr; } }
 .pm-box { border: 1px solid #1e293b; border-radius: 20px; padding: 14px; background: linear-gradient(160deg, rgba(15,23,42,.9), rgba(6,24,42,.95)); }
 .pm-box h3 { font-family: Archivo, Inter, sans-serif; font-size: 16px; font-weight: 800; color: #fff; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
