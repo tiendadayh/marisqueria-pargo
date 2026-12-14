@@ -673,3 +673,87 @@
   // Los minutos y el avance se refrescan solos aunque nadie toque nada
   setInterval(() => { try { const fp = document.getElementById('admin-floor'); if (fp && fp.offsetParent) vivo(); } catch (e) {} }, 15000);
 })();
+
+
+// =====================================================================
+// Botón "Aa": cambia el tamaño general (compacto / muy compacto / normal) y lo recuerda
+// =====================================================================
+(function () {
+  const NOMBRES = { '': 'Compacto', xs: 'Muy compacto', n: 'Normal' }, ORDEN = ['', 'xs', 'n'];
+  const put = (v) => { try { v ? document.documentElement.setAttribute('data-tam', v) : document.documentElement.removeAttribute('data-tam'); } catch (e) {} };
+  let actual = ''; try { actual = localStorage.getItem('pargo_tam') || ''; } catch (e) {}
+  put(actual);
+  function boton() {
+    const tema = document.getElementById('theme-toggle');
+    let b = document.getElementById('pm-tam');
+    if (!tema) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('button'); b.id = 'pm-tam'; b.type = 'button'; b.textContent = 'Aa'; b.title = 'Tamaño de la pantalla';
+      b.onclick = () => {
+        actual = ORDEN[(ORDEN.indexOf(actual) + 1) % ORDEN.length]; put(actual);
+        try { localStorage.setItem('pargo_tam', actual); } catch (e) {}
+        showToast('Tamaño: ' + NOMBRES[actual], 'success');
+      };
+      document.body.appendChild(b);
+    }
+    b.style.display = getComputedStyle(tema).display === 'none' ? 'none' : '';
+  }
+  setInterval(boton, 1500); boton();
+})();
+
+
+// =====================================================================
+// Monitor del admin: al tocar una mesa del plano se abre una ventana solo con esa mesa
+// =====================================================================
+(function () {
+  let abierta = null, ultimo = '', cerrando = false;
+  const quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function contenido() {
+    const c = document.getElementById('mon-card-' + abierta);
+    return c ? c.outerHTML.replace('id="mon-card-' + abierta + '"', 'data-clon="' + abierta + '"').replace(/\bmon-hl\b/g, '') : '';
+  }
+  function pintar(forzar) {
+    const win = document.getElementById('pm-mesa-win'); if (!win || abierta == null) return;
+    const t = tables.find(x => x.id === abierta);
+    const html = contenido();
+    if (!t || !html) { cerrar(); return; }
+    const cuerpo = win.querySelector('.pm-w-body'), cab = win.querySelector('h2');
+    if (cab) cab.textContent = t.name + (t.waiter ? ' · ' + t.waiter : '');
+    if (forzar || html !== ultimo) {
+      const y = cuerpo.scrollTop; ultimo = html;
+      cuerpo.innerHTML = html; cuerpo.scrollTop = y;
+    }
+  }
+  function abrir(id) {
+    if (!document.getElementById('mon-card-' + id)) return;
+    if (abierta != null) { abierta = id; pintar(true); return; }
+    abierta = id; ultimo = ''; cerrando = false;
+    const win = document.createElement('div'); win.id = 'pm-mesa-win';
+    win.innerHTML = '<div class="pm-w-top"><button type="button" onclick="pmMesaCerrar()">← Volver al plano</button><h2></h2><small>Se actualiza en vivo</small></div><div class="pm-w-body"></div>';
+    document.body.appendChild(win);
+    document.body.style.overflow = 'hidden';
+    pintar(true);
+    if (!quieto && win.animate) win.animate([{ opacity: 0, transform: 'scale(.94) translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.9,.3,1)' });
+    try { history.pushState({ pmMesa: id }, ''); } catch (e) {}
+  }
+  function cerrar(desdeAtras) {
+    const win = document.getElementById('pm-mesa-win'); if (!win || cerrando) return;
+    cerrando = true; abierta = null; ultimo = '';
+    document.body.style.overflow = '';
+    const quitar = () => win.remove();
+    if (!quieto && win.animate) win.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], { duration: 180 }).onfinish = quitar; else quitar();
+    if (!desdeAtras) { try { if (history.state && history.state.pmMesa != null) history.back(); } catch (e) {} }
+  }
+  window.focusMonCard = abrir;
+  window.pmMesaCerrar = () => cerrar(false);
+  window.addEventListener('popstate', () => cerrar(true));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(false); });
+
+  // Se mantiene al día con lo que pasa en la mesa
+  ['renderAdminLiveMonitor', 'refreshAllTableViews'].forEach(n => {
+    const base = window[n]; if (typeof base !== 'function') return;
+    window[n] = function () { const r = base.apply(this, arguments); setTimeout(() => pintar(false), 60); return r; };
+  });
+  setInterval(() => { if (abierta != null) pintar(false); }, 1500);
+})();

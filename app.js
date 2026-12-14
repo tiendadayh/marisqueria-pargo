@@ -6805,6 +6805,7 @@
 
                 if (showFeedback) showToast(`Conectado a la nube en "${cloudConfig.roomId}"`, 'success');
             } catch (e) {
+                try { console.error('[Nube] no se pudo guardar:', e); } catch (_) {}
                 updateCloudPill('Error Nube', false);
                 if (showFeedback) showToast('JSON de Firebase inválido o sin conexión', 'error');
             }
@@ -7081,7 +7082,7 @@
                 const now = Date.now();
                 if (now - lastCloudErrorToastAt > 15000) {
                     lastCloudErrorToastAt = now;
-                    showToast('No se pudo guardar en la nube (' + ((e && e.code) ? e.code : 'error') + '). Los clientes no verán los cambios.', 'error');
+                    showToast('No se pudo guardar en la nube (' + ((e && e.code) ? e.code : ((e && e.message) ? String(e.message).slice(0, 90) : 'error')) + '). Los clientes no verán los cambios.', 'error');
                 }
             } finally {
                 __pushRunning = false;

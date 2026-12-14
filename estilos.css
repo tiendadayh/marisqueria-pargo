@@ -686,3 +686,32 @@ html.pm-tema { transition: filter .55s ease, background-color .55s ease; }
 .fp-grid { gap: 40px 36px !important; padding: 26px 18px 18px !important; }
 .fp-p { width: 22px; height: 22px; margin: -11px 0 0 -11px; font-size: 13px; }
 .fp-w { left: 50%; top: auto; bottom: 5px; margin-left: -11px; width: 22px; height: 22px; }
+
+/* =====================================================================
+   TAMAÑO GENERAL: la página se ve más compacta en computadora, tablet y teléfono
+   (todo lo que usa rem —casi todo— se achica junto). Hay un botón "Aa" para cambiarlo.
+   ===================================================================== */
+html { font-size: 12.5px; }
+@media (min-width: 768px) and (max-width: 1366px) and (pointer: coarse) { html { font-size: 13.5px; } }
+@media (max-width: 640px) { html { font-size: 13px; } }
+html[data-tam="xs"] { font-size: 11px !important; }
+html[data-tam="n"]  { font-size: 16px !important; }
+/* teléfono del cliente: letras del menú más chicas pero legibles */
+body.customer-locked #customer-mobile-content .text-xs { font-size: 13px !important; }
+body.customer-locked #customer-mobile-content .text-\[10px\] { font-size: 11px !important; }
+body.customer-locked #customer-mobile-content .text-\[11px\] { font-size: 12px !important; }
+body.customer-locked #customer-mobile-footer button { padding-top: .8rem; padding-bottom: .8rem; font-size: 13px !important; }
+#pm-tam { position: fixed; left: 62px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 9990; width: 42px; height: 42px; border-radius: 50%;
+  border: 1px solid rgba(251,191,36,.45); background: rgba(6,24,42,.92); color: #fbbf24; font: 800 13px Inter, sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.35); min-height: 0 !important; padding: 0; }
+
+/* =====================================================================
+   Monitor del admin: solo el plano; cada mesa se abre en su propia ventana
+   ===================================================================== */
+#admin-live-grid { display: none !important; }
+#pm-mesa-win { position: fixed; inset: 0; z-index: 9500; display: flex; flex-direction: column; background: radial-gradient(120% 80% at 50% -10%, rgba(255,162,31,.12), transparent 55%), #06182a; overflow: hidden; }
+#pm-mesa-win .pm-w-top { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); border-bottom: 1px solid #1e3a5f; background: rgba(6,24,42,.96); }
+#pm-mesa-win .pm-w-top button { padding: 9px 16px; border-radius: 12px; font-weight: 800; font-size: 13px; background: #ff5a2c; color: #fff; }
+#pm-mesa-win .pm-w-top h2 { margin: 0; font-family: Archivo, Inter, sans-serif; font-size: 18px; font-weight: 900; color: #fff; }
+#pm-mesa-win .pm-w-top small { margin-left: auto; color: #64748b; font-size: 11px; font-weight: 700; }
+#pm-mesa-win .pm-w-body { flex: 1; overflow: auto; padding: 18px 14px 40px; }
+#pm-mesa-win .mon-card { max-width: 620px; margin: 0 auto; }
