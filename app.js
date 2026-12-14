@@ -700,8 +700,8 @@
             const t = tables.find(x => x.id === tableId);
             const k = t && (t.kitchen || []).find(x => x.id === kid);
             if (!k) return;
-            if (awaitingPickup(k)) { showToast('Primero confirma que recibiste el pedido de cocina', 'warning'); return; }
-            (k.items || []).forEach(i => { i.delivered = true; i._ft = Math.max(Date.now(), (i._ft || 0) + 1); });
+            if (k.status === 'ready' && awaitingPickup(k)) { k.receivedAt = new Date().toISOString(); k.receivedBy = currentWaitressSession || t.waiter || ''; }
+            (k.items || []).filter(i => isDrinkItem(i) || i.done || k.status === 'ready').forEach(i => { i.delivered = true; i._ft = Math.max(Date.now(), (i._ft || 0) + 1); });
             finishKitchenIfDelivered(k);
             saveData();
             refreshAllTableViews();
@@ -975,23 +975,23 @@
             return `<div class="space-y-2">` + act.map(k => {
                 const l = lbl[k.status] || lbl.new;
                 const wait = awaitingPickup(k);
-                const pend = (k.items || []).filter(i => !i.delivered && (isDrinkItem(i) || (!wait && (i.done || k.status === 'ready')))).length;
+                const pend = (k.items || []).filter(i => !i.delivered && (isDrinkItem(i) || ((i.done || k.status === 'ready')))).length;
                 const fl = foodItemsOf(k);
                 const prog = (!k.drinksOnly && k.status === 'cooking' && fl.length) ? ` · ${kitchenDoneCount(k)} de ${fl.length} listos` : '';
                 const rows = (k.items || []).map((i, idx) => {
-                    const can = i.delivered || isDrinkItem(i) || (!wait && (i.done || k.status === 'ready'));
-                    const hecho = !i.delivered && !isDrinkItem(i) && !wait && (i.done || k.status === 'ready');
+                    const can = true; // el mesero puede marcar aunque cocina no haya tocado "listo"
+                    const hecho = !i.delivered && !isDrinkItem(i) && (i.done || k.status === 'ready');
                     return `<div class="flex gap-1">
                     <button type="button" ${can ? `onclick="deliverKitchenItem(${table.id},'${k.id}',${idx})"` : 'disabled'} class="flex-1 min-w-0 flex items-center gap-2 text-left px-2 py-1.5 rounded-lg border ${i.delivered ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200' : (can ? 'bg-slate-950/60 border-slate-700 text-slate-200' : 'bg-slate-950/30 border-slate-800 text-slate-500 cursor-not-allowed')}">
                         <span class="w-6 h-6 rounded-md shrink-0 flex items-center justify-center text-xs font-black ${i.delivered ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-transparent border border-slate-600'}">✓</span>
-                        <span class="text-xs font-bold">${i.qty}× ${dishBadge(i.num)}${escapeHtmlText(i.name)}${i.notes ? ` <span class="text-amber-300 italic">📝 ${escapeHtmlText(i.notes)}</span>` : ''}${isDrinkItem(i) && !i.delivered ? ' <span class="text-cyan-300">🍺 llévala ya</span>' : ''}${i.delivered ? ' · entregado' : (hecho ? ' <span class="text-emerald-300">· ✅ listo en cocina, llévalo</span>' : (!can ? (k.status === 'ready' ? ' · confirma que lo recibiste' : ' · 🔥 en preparación') : ''))}</span>
+                        <span class="text-xs font-bold">${i.qty}× ${dishBadge(i.num)}${escapeHtmlText(i.name)}${i.notes ? ` <span class="text-amber-300 italic">📝 ${escapeHtmlText(i.notes)}</span>` : ''}${isDrinkItem(i) && !i.delivered ? ' <span class="text-cyan-300">🍺 llévala ya</span>' : ''}${i.delivered ? ' · entregado' : (hecho ? ' <span class="text-emerald-300">· ✅ listo en cocina, llévalo</span>' : (!i.delivered && !isDrinkItem(i) ? (k.status === 'ready' ? ' · confirma que lo recibiste' : ' · 🔥 en preparación') : ''))}</span>
                     </button>${i.delivered ? `<button type="button" onclick="undoKitchenDelivery(${table.id},'${k.id}',${idx})" class="shrink-0 px-2 rounded-lg border border-slate-600 text-slate-300 text-[10px] font-bold">↩ Deshacer</button>` : ''}</div>`; }).join('');
                 return `<div class="border rounded-xl p-2.5 space-y-1.5 ${l[1]}">
                     <p class="text-xs font-extrabold"><i class="fa-solid fa-fire-burner mr-1.5"></i>${k.drinksOnly ? 'Bebidas · listas para llevar 🍺' : `Cocina ${kitchenNumLabel(k.n)} · ${l[0]}${prog}`}</p>
                     ${wait && k.status === 'ready' ? `<button type="button" onclick="confirmKitchenPickup(${table.id},'${k.id}')" class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg text-sm">🤝 YA RECIBÍ EL PEDIDO DE COCINA</button>` : ''}
                     <div class="space-y-1">${rows}</div>
-                    ${pend > 1 && !wait ? `<button type="button" onclick="deliverKitchenAll(${table.id},'${k.id}')" class="w-full py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-lg text-[11px]">✓ MARCAR TODO ENTREGADO</button>` : ''}
-                    <p class="text-[10px] opacity-70">Confirma que recibiste el pedido y después toca cada platillo al entregarlo al cliente.</p>
+                    ${pend > 1 ? `<button type="button" onclick="deliverKitchenAll(${table.id},'${k.id}')" class="w-full py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-lg text-[11px]">✓ MARCAR TODO ENTREGADO</button>` : ''}
+                    <p class="text-[10px] opacity-70">Toca cada platillo al entregarlo al cliente.</p>
                 </div>`;
             }).join('') + `</div>`;
         }
@@ -7446,12 +7446,6 @@
                     ${itemsHtml}
                 </div>
 
-                <div class="cv-total bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-2 text-xs">
-                    <div class="flex justify-between items-end text-base font-black text-white">
-                        <span>Total a pagar</span>
-                        <span class="text-emerald-400 text-lg">$${total.toFixed(2)} MXN</span>
-                    </div>
-                </div>
 
                 ${customerKitchenHtml(table)}
 

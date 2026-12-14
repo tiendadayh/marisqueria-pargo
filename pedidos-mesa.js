@@ -66,7 +66,7 @@
     const rows = Object.keys(cart).map(sku => ({ p: catalog.find(c => c.sku === sku), q: cart[sku] })).filter(r => r.p);
     const count = rows.reduce((s, r) => s + r.q, 0);
     const total = rows.reduce((s, r) => s + r.q * r.p.price, 0);
-    const sent = (t.solicitudes || []).filter(s => s.sid === t.sid).slice(-3);
+    const sent = (t.solicitudes || []).filter(s => s.sid === t.sid && s.st !== 'ok').slice(-3);
     const label = { wait: '⏳ Esperando a tu mesera', ok: '✅ Aceptado', no: '❌ No aceptado, pregunta a tu mesera' };
     let h = sent.map(s => `<p class="text-[11px] text-slate-300 mb-1"><b>${label[s.st]}:</b> ${s.items.map(i => i.qty + '× ' + esc(i.name) + (i.note ? ' (' + esc(i.note) + ')' : '')).join(', ')}</p>`).join('');
     if (!puedePedir(t)) h += '<p class="text-[11px] text-center text-amber-300 font-bold mb-1">¿Quieres agregar más? Llama a tu mesera para que lo active.</p>';
@@ -172,10 +172,10 @@
     let btn = document.getElementById('pm-more');
     const t = tables.find(x => x.id === activeWaitressTableId);
     if (!anchor || !t || !t.sid || !(t.items || []).length || customerLockedMesaCode || currentRole !== 'waitress') { if (btn) btn.remove(); return; }
-    if (!btn) { btn = document.createElement('button'); btn.id = 'pm-more'; btn.type = 'button'; anchor.parentNode.insertBefore(btn, anchor); }
+    if (!btn) { btn = document.createElement('button'); btn.id = 'pm-more'; btn.type = 'button'; anchor.parentNode.insertBefore(btn, anchor.nextSibling); }
     btn.onclick = () => window.pmMore(t.id);
     const on = abierto(t);
-    btn.style.cssText = 'width:100%;padding:12px;border-radius:12px;font-weight:800;font-size:13px;flex-shrink:0;' + (on ? 'background:#10b981;color:#022c22' : 'background:#0ea5e9;color:#02131f');
+    btn.style.cssText = 'width:100%;margin-top:8px;padding:12px;border-radius:12px;font-weight:800;font-size:13px;flex-shrink:0;' + (on ? 'background:#10b981;color:#022c22' : 'background:#0ea5e9;color:#02131f');
     const text = on ? 'El cliente ya puede agregar más (tocar para cerrar)' : 'Permitir que el cliente agregue más';
     if (btn.textContent !== text) btn.textContent = text;
   }
@@ -405,36 +405,6 @@
     } catch (err) {}
   }, true);
 
-  // ---- 7. Confeti al cobrar (mesera/admin) y al despedirse el cliente ----
-  function confeti() {
-    if (quieto) return;
-    const colores = ['#ff5a2c', '#ffa21f', '#10b981', '#38bdf8', '#fde047', '#e879f9'];
-    const capa = document.createElement('div'); capa.className = 'pm-confeti';
-    for (let n = 0; n < 80; n++) {
-      const p = document.createElement('i'); p.style.background = colores[n % colores.length]; capa.appendChild(p);
-      const dx = (Math.random() - .5) * innerWidth * .9, alto = 120 + Math.random() * 260, giro = (Math.random() - .5) * 1080;
-      p.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${dx * .6}px,${-alto}px) rotate(${giro * .5}deg)`, opacity: 1, offset: .35 },
-        { transform: `translate(${dx}px,${innerHeight * .7}px) rotate(${giro}deg)`, opacity: 0 }], { duration: 1500 + Math.random() * 1200, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' });
-    }
-    document.body.appendChild(capa); setTimeout(() => capa.remove(), 3000);
-  }
-  if (typeof window.markSalePending === 'function') {
-    const base = window.markSalePending;
-    window.markSalePending = function (id) {
-      const r = base.apply(this, arguments);
-      try { const v = salesHistory.find(x => x && x.id === id); if (v && !customerLockedMesaCode && !v.partial && Date.now() - new Date(v.closedAt).getTime() < 15000) confeti(); } catch (e) {}
-      return r;
-    };
-  }
-  if (typeof window.customerFarewellHtml === 'function') {
-    const base = window.customerFarewellHtml; let ya = '';
-    window.customerFarewellHtml = function (table) {
-      const h = base.apply(this, arguments);
-      if (table && table.sid !== ya) { ya = table.sid; setTimeout(confeti, 400); }
-      return h;
-    };
-  }
-
   // ---- 3. Tema claro/oscuro con transición suave ----
   if (typeof window.pargoToggleTheme === 'function') {
     const base = window.pargoToggleTheme;
@@ -546,7 +516,8 @@
     const t = tables.find(x => x.id === tableId);
     const k = t && (t.kitchen || []).find(x => x.id === kid);
     if (!k || !k.items[idx]) return;
-    if (!isDrinkItem(k.items[idx]) && awaitingPickup(k)) { showToast('Primero confirma que recibiste el pedido de cocina', 'warning'); return; }
+    // Entregar ya cuenta como recibido de cocina (no hay que confirmar antes)
+    if (k.status === 'ready' && awaitingPickup(k)) { k.receivedAt = new Date().toISOString(); k.receivedBy = currentWaitressSession || t.waiter || ''; }
     const ahora = Date.now();
     if (k.items[idx].delivered) return; // tocar solo marca; para corregir está "Deshacer"
     
@@ -557,6 +528,7 @@
       const b = document.querySelector('button[onclick="deliverKitchenItem(' + tableId + ",'" + kid + "'," + idx + ')"]');
       if (b) {
         const on = !!it.delivered, cuadro = b.firstElementChild;
+        if (on) { b.style.background = 'rgba(16,185,129,.2)'; b.style.borderColor = '#10b981'; if (cuadro) { cuadro.style.background = '#10b981'; cuadro.style.color = '#020617'; } }
         b.classList.toggle('bg-emerald-500/20', on); b.classList.toggle('border-emerald-500/50', on); b.classList.toggle('text-emerald-200', on);
         if (cuadro) { cuadro.classList.toggle('bg-emerald-500', on); cuadro.classList.toggle('text-slate-950', on); cuadro.classList.toggle('text-transparent', !on); }
       }
