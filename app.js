@@ -1632,6 +1632,7 @@
                 out.chip = '<span class="mesa-time ' + (m >= 90 ? 't-bad' : m >= 45 ? 't-mid' : 't-ok') + '"><i class="fa-regular fa-clock"></i>' + out.text + '</span>';
             }
             var ks = tableKitchenState(t);
+            if (ks === 'ready' && !(t.kitchen || []).some(function (k) { return k.status === 'ready' && !k.receivedAt; })) ks = '';
             if (ks === 'new' || ks === 'cooking') return out; // la cocina trabaja: no es descuido de la mesera
             var th = ks === 'ready' ? [3, 6] : t.status === 'paying' ? [3, 6] : [10, 20]; // minutos: [aviso, urgente]
             var lvl = out.idle >= th[1] ? 'bad' : out.idle >= th[0] ? 'warn' : '';
@@ -1847,7 +1848,7 @@
                 tables.forEach(t => (t.kitchen || []).forEach(k => {
                     if (k.kind === 'cancel' || k.drinksOnly) return;
                     if (k.status === 'new') pend.push(t);
-                    else if (k.status === 'ready') ready.push(t);
+                    else if (k.status === 'ready' && !k.receivedAt && kitchenNeedsTicket(k)) ready.push(t); // ya recogido: no vuelve a sonar
                 }));
                 const uniq = a => [...new Set(a.map(t => t.name))].join(', ');
                 if (currentRole === 'kitchen') {
@@ -3831,7 +3832,6 @@
                         <div class="flex items-center gap-2 flex-wrap">
                             <h3 class="font-extrabold text-white text-base">${table.name}</h3>
                             <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-xs font-medium">${table.guests} personas</span>
-                            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-sm font-black border border-emerald-500/30">$${subtotal.toFixed(2)}</span>
                             ${table.status === 'paying' ? '<span class="px-2 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-bold">Cuenta pedida</span>' : ''}
                         </div>
                         <p class="text-xs text-orange-400 font-semibold">Mesera: ${table.waiter}</p>
@@ -3876,14 +3876,14 @@
 
                 </div>
 
+                <div id="waitress-total" style="position:sticky;bottom:${(() => { const n = document.getElementById('role-nav'); return n && n.offsetHeight && getComputedStyle(n).position === 'fixed' && n.getBoundingClientRect().bottom >= innerHeight - 2 ? n.offsetHeight : 0; })()}px;z-index:20;flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;background:#10b981;color:#022c22;font-weight:900;box-shadow:0 -6px 16px rgba(0,0,0,.35)">
+                    <span style="font-size:15px">TOTAL</span>
+                    <span style="font-size:30px;line-height:1.1;white-space:nowrap">$${subtotal.toFixed(2)} <small style="font-size:13px">MXN</small></span>
+                </div>
                 <div class="p-4 bg-slate-950 border-t border-slate-800 space-y-3">
                     <button onclick="openWaiterMenuModal()" class="w-full py-3.5 rounded-xl font-black text-sm text-slate-950 flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all" style="background:linear-gradient(135deg,#fb923c,#f59e0b)">
                         <i class="fa-solid fa-book-open"></i> VER MENÚ / AGREGAR PLATILLOS
                     </button>
-                    <div class="flex justify-between items-center text-sm font-black text-white">
-                        <span>TOTAL CONSUMO:</span>
-                        <span class="text-emerald-400 text-lg">$${subtotal.toFixed(2)} MXN</span>
-                    </div>
 
                     ${table.items.length === 0 ? '' : (tablePendingCount(table) > 0
                         ? `<button onclick="openConfirmOrderModal()" class="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg animate-pulse">

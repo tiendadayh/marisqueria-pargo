@@ -380,8 +380,10 @@
     if (!customerLockedMesaCode || !footer) return;
     const t = getCustomerTable();
     if (!t || !t.sid || t.status === 'free' || customerSessionGate(t) !== 'ok' || !(t.items || []).length) return;
-    const n = t.items.reduce((s, i) => s + i.qty, 0), total = t.items.reduce((s, i) => s + i.price * i.qty, 0);
-    footer.insertAdjacentHTML('afterbegin', `<button type="button" id="pm-bar" onclick="pmBarIr()"><span><i class="fa-solid fa-receipt"></i>Mi cuenta · ${n} ${n === 1 ? 'platillo' : 'platillos'}</span><b>$${total.toFixed(2)}</b></button>`);
+    const bebidas = t.items.reduce((s, i) => s + (isDrinkItem(i) ? i.qty : 0), 0), comida = t.items.reduce((s, i) => s + i.qty, 0) - bebidas;
+    const detalle = [comida ? comida + (comida === 1 ? ' platillo' : ' platillos') : '', bebidas ? bebidas + (bebidas === 1 ? ' bebida' : ' bebidas') : ''].filter(Boolean).join(' y ');
+    const total = t.items.reduce((s, i) => s + i.price * i.qty, 0);
+    footer.insertAdjacentHTML('afterbegin', `<button type="button" id="pm-bar" onclick="pmBarIr()"><span><i class="fa-solid fa-receipt"></i>Mi cuenta · ${detalle}</span><b>$${total.toFixed(2)}</b></button>`);
   }
   window.pmBarIr = () => { const c = document.getElementById('customer-mobile-content'); if (c) c.scrollTo({ top: 0, behavior: 'smooth' }); };
   const renderBase = window.renderCustomerView;
