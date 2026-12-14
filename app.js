@@ -155,18 +155,25 @@
         };
 
         // --- ESTADO DE LA APLICACIÓN ---
-        let tables = JSON.parse(localStorage.getItem('pargo_pro_v3_tables')) || INITIAL_TABLES;
-        let staff = JSON.parse(localStorage.getItem('pargo_pro_v3_staff')) || INITIAL_STAFF;
-        let catalog = (JSON.parse(localStorage.getItem('pargo_pro_v3_catalog')) || INITIAL_CATALOG).map(p => ({
+        // Lee un dato guardado; si está dañado, deja una copia aparte y la app sigue abriendo
+        function leerGuardado(clave) {
+            const texto = localStorage.getItem(clave);
+            try { return JSON.parse(texto); }
+            catch (e) { try { localStorage.setItem(clave + '_dañado', texto); } catch (_) {} return null; }
+        }
+
+        let tables = leerGuardado('pargo_pro_v3_tables') || INITIAL_TABLES;
+        let staff = leerGuardado('pargo_pro_v3_staff') || INITIAL_STAFF;
+        let catalog = (leerGuardado('pargo_pro_v3_catalog') || INITIAL_CATALOG).map(p => ({
             ...p,
             available: p.available !== false
         }));
-        let salesHistory = (JSON.parse(localStorage.getItem('pargo_pro_v3_sales')) || []).map(s => ({
+        let salesHistory = (leerGuardado('pargo_pro_v3_sales') || []).map(s => ({
             ...s,
             method: s.method || 'Efectivo'
         }));
-        let storeConfig = { ...INITIAL_STORE_CONFIG, ...(JSON.parse(localStorage.getItem('pargo_pro_v3_config')) || {}) };
-        let cloudConfig = { ...INITIAL_CLOUD_CONFIG, ...(JSON.parse(localStorage.getItem('pargo_pro_v3_cloud')) || {}) };
+        let storeConfig = { ...INITIAL_STORE_CONFIG, ...(leerGuardado('pargo_pro_v3_config') || {}) };
+        let cloudConfig = { ...INITIAL_CLOUD_CONFIG, ...(leerGuardado('pargo_pro_v3_cloud') || {}) };
 
         let currentRole = 'waitress';
         let customerLockedMesaCode = '';
