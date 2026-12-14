@@ -175,9 +175,14 @@
     if (!btn) { btn = document.createElement('button'); btn.id = 'pm-more'; btn.type = 'button'; anchor.parentNode.insertBefore(btn, anchor.nextSibling); }
     btn.onclick = () => window.pmMore(t.id);
     const on = abierto(t);
-    btn.style.cssText = 'width:100%;margin-top:8px;padding:12px;border-radius:12px;font-weight:800;font-size:13px;flex-shrink:0;' + (on ? 'background:#10b981;color:#022c22' : 'background:#0ea5e9;color:#02131f');
+    btn.style.cssText = 'animation:none;transition:none;width:100%;margin-top:8px;padding:12px;border-radius:12px;font-weight:800;font-size:13px;flex-shrink:0;' + (on ? 'background:#10b981;color:#022c22' : 'background:#0ea5e9;color:#02131f');
     const text = on ? 'El cliente ya puede agregar más (tocar para cerrar)' : 'Permitir que el cliente agregue más';
     if (btn.textContent !== text) btn.textContent = text;
+  }
+  // Se vuelve a poner en el mismo instante en que se redibuja la comanda, para que no desaparezca y salte
+  if (typeof window.renderWaitressOrderPanel === 'function') {
+    const basePanel = window.renderWaitressOrderPanel;
+    window.renderWaitressOrderPanel = function () { const r = basePanel.apply(this, arguments); try { drawToggle(); } catch (e) {} return r; };
   }
   window.pmMore = (tableId) => {
     const t = tables.find(x => x.id === tableId);
