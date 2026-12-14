@@ -691,18 +691,20 @@ html.pm-tema { transition: filter .55s ease, background-color .55s ease; }
    TAMAÑO GENERAL: la página se ve más compacta en computadora, tablet y teléfono
    (todo lo que usa rem —casi todo— se achica junto). Hay un botón "Aa" para cambiarlo.
    ===================================================================== */
-html { font-size: 12.5px; }
-@media (min-width: 768px) and (max-width: 1366px) and (pointer: coarse) { html { font-size: 13.5px; } }
-@media (max-width: 640px) { html { font-size: 13px; } }
-html[data-tam="xs"] { font-size: 11px !important; }
-html[data-tam="n"]  { font-size: 16px !important; }
+html { font-size: 13.5px; }
+@media (min-width: 768px) and (max-width: 1366px) and (pointer: coarse) { html { font-size: 14px; } }
+@media (max-width: 640px) { html { font-size: 14px; } }
+/* letras chicas: nunca más pequeñas de lo legible */
+.text-xs { font-size: max(.75rem, 11.5px) !important; }
+.text-sm { font-size: max(.875rem, 13px) !important; }
+.text-\[8px\], .text-\[9px\] { font-size: 10.5px !important; }
+.text-\[10px\] { font-size: 11px !important; }
+.text-\[11px\] { font-size: 11.5px !important; }
 /* teléfono del cliente: letras del menú más chicas pero legibles */
 body.customer-locked #customer-mobile-content .text-xs { font-size: 13px !important; }
 body.customer-locked #customer-mobile-content .text-\[10px\] { font-size: 11px !important; }
 body.customer-locked #customer-mobile-content .text-\[11px\] { font-size: 12px !important; }
 body.customer-locked #customer-mobile-footer button { padding-top: .8rem; padding-bottom: .8rem; font-size: 13px !important; }
-#pm-tam { position: fixed; left: 62px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 9990; width: 42px; height: 42px; border-radius: 50%;
-  border: 1px solid rgba(251,191,36,.45); background: rgba(6,24,42,.92); color: #fbbf24; font: 800 13px Inter, sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.35); min-height: 0 !important; padding: 0; }
 
 /* =====================================================================
    Monitor del admin: solo el plano; cada mesa se abre en su propia ventana
@@ -715,3 +717,6 @@ body.customer-locked #customer-mobile-footer button { padding-top: .8rem; paddin
 #pm-mesa-win .pm-w-top small { margin-left: auto; color: #64748b; font-size: 11px; font-weight: 700; }
 #pm-mesa-win .pm-w-body { flex: 1; overflow: auto; padding: 18px 14px 40px; }
 #pm-mesa-win .mon-card { max-width: 620px; margin: 0 auto; }
+
+/* Las ventanas de confirmación (liberar, cobrar, corregir…) siempre quedan al frente, también sobre la ventana de una mesa */
+.fixed[id^="modal-"] { z-index: 9600 !important; }

@@ -678,33 +678,6 @@
 
 
 // =====================================================================
-// Botón "Aa": cambia el tamaño general (compacto / muy compacto / normal) y lo recuerda
-// =====================================================================
-(function () {
-  const NOMBRES = { '': 'Compacto', xs: 'Muy compacto', n: 'Normal' }, ORDEN = ['', 'xs', 'n'];
-  const put = (v) => { try { v ? document.documentElement.setAttribute('data-tam', v) : document.documentElement.removeAttribute('data-tam'); } catch (e) {} };
-  let actual = ''; try { actual = localStorage.getItem('pargo_tam') || ''; } catch (e) {}
-  put(actual);
-  function boton() {
-    const tema = document.getElementById('theme-toggle');
-    let b = document.getElementById('pm-tam');
-    if (!tema) { if (b) b.remove(); return; }
-    if (!b) {
-      b = document.createElement('button'); b.id = 'pm-tam'; b.type = 'button'; b.textContent = 'Aa'; b.title = 'Tamaño de la pantalla';
-      b.onclick = () => {
-        actual = ORDEN[(ORDEN.indexOf(actual) + 1) % ORDEN.length]; put(actual);
-        try { localStorage.setItem('pargo_tam', actual); } catch (e) {}
-        showToast('Tamaño: ' + NOMBRES[actual], 'success');
-      };
-      document.body.appendChild(b);
-    }
-    b.style.display = getComputedStyle(tema).display === 'none' ? 'none' : '';
-  }
-  setInterval(boton, 1500); boton();
-})();
-
-
-// =====================================================================
 // Monitor del admin: al tocar una mesa del plano se abre una ventana solo con esa mesa
 // =====================================================================
 (function () {
