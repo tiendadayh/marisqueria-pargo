@@ -195,6 +195,7 @@
 
   function buscar(el) {
     for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (!el.matches) return null;
       if (el.matches(TOCABLE) || typeof el.onclick === 'function') {
         const solo = (el.getAttribute('onclick') || '').trim();
         if (/^event\.stopPropagation\(\);?$/.test(solo)) return null; // fondo de una ventana, no es botón
@@ -289,7 +290,7 @@
     el.querySelectorAll('.mesa-chair').forEach(s => s.animate([{ scale: 1 }, { scale: 1.28 }, { scale: .95 }, { scale: 1 }], { duration: 600, easing: 'ease-out' }));
   }
 
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => { try {
     const el = buscar(e.target);
     if (!el || el.disabled || !el.animate) return;
     if (!e.clientX && !e.clientY && el.tagName === 'INPUT' && el.closest('label')) return;
@@ -307,7 +308,7 @@
     el.animate([{ scale: 1 }, { scale: 1 - 0.09 * f, offset: .25 }, { scale: 1 + 0.06 * f, offset: .6 }, { scale: 1 - 0.015 * f, offset: .82 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
 
     if (el.querySelector('.mesa-top')) mesa(el); else icono(el);
-  }, true);
+  } catch (err) { /* una animación nunca debe estorbar al botón */ } }, true);
 })();
 
 
@@ -624,7 +625,8 @@
   function vivo() {
     const fp = document.getElementById('admin-floor'); if (!fp) return;
     let box = document.getElementById('pm-live');
-    if (!box) { box = document.createElement('div'); box.id = 'pm-live'; fp.insertAdjacentElement('afterend', box); }
+    if (!box) { box = document.createElement('div'); box.id = 'pm-live'; }
+    if (box.nextElementSibling !== fp) fp.insertAdjacentElement('beforebegin', box); // arriba del plano
     const hoy = localDayKey();
     const ventasHoy = {}; (salesHistory || []).forEach(s => { if (s && s.closedAt && saleDayKey(s) === hoy) ventasHoy[s.waiter] = (ventasHoy[s.waiter] || 0) + (Number(s.total) || 0); });
 
